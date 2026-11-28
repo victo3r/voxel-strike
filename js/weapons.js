@@ -115,6 +115,10 @@ const upgradable = i => !BASE[i].start;
 const GROW_MAX = 5, growStage = (i, lv = prof.lv) => BASE[i].grow ? Math.min(GROW_MAX, Math.floor(Math.min(lv || 1, BASE[i].grow.top) / 9)) : 0; // how many crystals a growing gun has (0-5)
 const stars = i => upgradable(i) ? starRow(lvl[i] + 1, lvl[i] + 1, 3) : '';
 let cur = gi('voxel'), cd = 0, reloading = 0, reloadFull = 1, kick = 0, aiming = false, adsT = 0, wandOn = 0, wandK = 0;
+// whose kill it is: a hit of yours belongs to the gun in your hands, or to the gun a thrown or burning thing came from (it names itself with withGun while it lands); a kill is counted for the gun behind your last hit on them
+let hitGun = -1, killGun = -1;
+const hitGunNow = () => hitGun >= 0 ? hitGun : cur, killGunNow = () => killGun >= 0 ? killGun : cur;
+function withGun(id, fn) { const was = hitGun; hitGun = gi(id) ?? -1; try { return fn(); } finally { hitGun = was; } }
 // camera recoil per gun
 const RECOIL = {
   voxel: { up: 1.4, side: .3, back: 1 }, hitman: { up: 1.1, side: .25, back: 1 }, executioner: { up: 1.8, side: .3, back: .9 }, flare: { up: 2, side: .35, back: .8 },
@@ -1865,6 +1869,7 @@ function selectSlot(s) {
 }
 function equip(i) {
   if (i === cur || !WEAPONS[i] || !owned[i]) return;
+  net.flush?.(); // shots not sent yet go out under the gun that fired them
   cur = i; slotGun[slotOf(i)] = i; cancelReload(); inspT = -1; swapLen = drawT(WEAPONS[i]); swapDown = true;
   cd = Math.max(cd, swapLen * (SWAP_DOWN * (1 - swapOff) + 1 - SWAP_DOWN)); renderHotbar(); sfx('equip');
 }

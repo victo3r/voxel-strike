@@ -77,7 +77,7 @@ const gsOwned = i => gsTiers(BASE[i]).filter(t => gsHas(i, t));
 const gunSkin = i => { const s = prof.gskin?.[BASE[i]?.id]; return s && gsHas(i, s) ? s : ''; }; // the one your gun wears
 const gsFor = (i, s) => s && gsTiers(BASE[i]).includes(s) ? s : ''; // someone else's, if that gun has such a skin
 function gsWear(i, tier) { if (!gsHas(i, tier)) return false; prof.gskin = { ...prof.gskin, [BASE[i].id]: tier }; if (!tier) delete prof.gskin[BASE[i].id]; saveProf(); return true; }
-// counting: your kills on players and bots with the gun in your hands, and the wins it helped with
+// counting: your kills on players and bots, each for the gun that made it (killGunNow), and the wins it helped with
 let gsLife = {}, gsLast = { t: -9, g: -1, used: false }, gsMatch = {}, gsNew = [];
 function gsCount(i, fn) {
   const w = BASE[i]; if (!w || !gsTiers(w).length || !prof.guns[w.id]) return;
@@ -87,7 +87,7 @@ function gsCount(i, fn) {
   gsNew.push(name); if (!matchOver && !inLobby) toast(`SKIN UNLOCKED · ${name}`, GS_COL[tier]); sfx('levelUp'); saveProf();
 }
 function gsKill(head, streak) {
-  const i = cur, now = performance.now() / 1000; if (mode === 'range' || mode === 'zombies') return;
+  const i = killGunNow(), now = performance.now() / 1000; if (mode === 'range' || mode === 'zombies') return;
   if (streak === 1) gsLife = {};
   const L = gsLife[i] = (gsLife[i] | 0) + 1, dbl = gsLast.g === i && now - gsLast.t < 3 && !gsLast.used; gsLast = { t: now, g: i, used: dbl }; // two inside three seconds; a third starts a new pair
   gsMatch[i] = (gsMatch[i] | 0) + 1;

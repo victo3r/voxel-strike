@@ -43,7 +43,7 @@ function cloudTick(dt) {
       continue;
     }
     if (youIn) hurtPlayer(chip, false, by);
-    for (const z of foes) hurtZombie(z, chip, z.g.position.clone().setY(z.g.position.y + (z.scale || 1)), false, true, by);
+    for (const z of foes) withGun(c.g, () => hurtZombie(z, chip, z.g.position.clone().setY(z.g.position.y + (z.scale || 1)), false, true, by));
   }
 }
 

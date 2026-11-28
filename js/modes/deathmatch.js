@@ -464,7 +464,8 @@ function botDown(b, by, head, nobody = false) {
   if (b.dummy) { rangeDown(b); return; } // the range counts nothing
   botDownFx(b, nobody, by ? by.rec?.kfx : wornKfx());
   b.rec.wait = MR.bot + DIE_T;
-  scoreKill(nobody ? null : by ? by.rec : youRec, b.rec, head, b.helpers);
+  killGun = !nobody && !by ? b.youGun ?? -1 : -1; // yours: for the gun that did it, not the one you've swapped to since
+  scoreKill(nobody ? null : by ? by.rec : youRec, b.rec, head, b.helpers); killGun = -1;
 }
 // dead bots turn into an angel that floats away
 const haloGeo = pxTorus(4 * BOT_U, .5 * BOT_U), wingGeo = new THREE.BoxGeometry(1, 1, 1);

@@ -139,10 +139,11 @@ function hurtZombie(zz, dmg, point, head, quiet = false, by = null, kind = 0, pj
   if (!Number.isFinite(dmg)) return; // a bad number would make it unkillable
   if (zz.show && !by) by = zz; // the lobby's backdrop: nothing there is ever yours
   if (zz.type === 'bot' && friendly(by, zz)) return; // no friendly fire
-  const hw = by ? BASE[by.gun] : BASE[cur];
+  const yg = hitGunNow(), hw = by ? BASE[by.gun] : BASE[yg];
+  if (!by && kind !== 8) zz.youGun = yg; // what your kill of it would be counted for
   if (net.pvp && (zz.remote || zz.pid)) { // online the server owns its health
     if (!quiet) { hitFx(zz, point, head, false, hw); if (!by) hitMarker(head ? 'head' : 'body'); }
-    net.claim(zz, { kind, head, point, gun: by ? BASE[by.gun]?.id : BASE[cur].id, pj, by, thru });
+    net.claim(zz, { kind, head, point, gun: by ? BASE[by.gun]?.id : BASE[yg].id, pj, by, thru });
     return;
   }
   if (zz.type === 'bot' && !quiet) [dmg, head] = gearHit(zz.rec.fx, dmg, head); // hats can block or soften headshots
@@ -223,7 +224,7 @@ function applyBurn(victim, t, dmgPerTick, by, gunId, max = false, pj = 0) {
   if (victim.mirror) { net.zHit(victim, { b: [t, dmgPerTick] }); return; } // co-op: the host burns it
   if (max) { victim.burn = Math.max(victim.burn || 0, t); victim.burnDmg = Math.max(victim.burnDmg || 0, dmgPerTick); }
   else { victim.burn = t; victim.burnDmg = dmgPerTick; }
-  victim.burnBy = by; victim.burnPid = zFrom;
+  victim.burnBy = by; victim.burnPid = zFrom; victim.burnGun = gunId;
 }
 // drowning
 function splash(at) { burst(at.clone().setY(Math.max(at.y + .5, .3)), 0xd8f2fa, 14); }
@@ -337,7 +338,7 @@ function blast(p, R, zDmg, pDmg, skip, by = null, rocket = false, pj = 0, el = -
     const c = o.g.position.clone().setY(o.g.position.y + o.scale), od = c.distanceTo(p), self = o === by;
     if (od >= R) continue;
     got(o);
-    if (!(noSelf && self)) hurtZombie(o, self ? ROCKET_SELF * (1 - od / R * .6) : zDmg * (1 - od / R * .5), c, false, false, by);
+    if (!(noSelf && self)) withGun(rocket, () => hurtZombie(o, self ? ROCKET_SELF * (1 - od / R * .6) : zDmg * (1 - od / R * .5), c, false, false, by));
     if (spell && !self && !o.dead) hex(o);
     if (rocket && !o.dead && !(vortex && self)) launch(o, c, p, (1 - od / R) * push(self), self, lk);
   }

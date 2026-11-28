@@ -29,7 +29,7 @@ function seasonStep(test, add) {
 let sLife = {}, sLast = { t: -9, cat: '', used: false }, sBlast = { t: -9, used: false };
 function seasonKill(head, at, streak) {
   if (!seasonProf()) return;
-  const w = BASE[cur], cat = w?.cat, now = performance.now() / 1000, d = at ? Math.hypot(at.x - P.pos.x, at.y - P.pos.y, at.z - P.pos.z) : -1;
+  const w = BASE[killGunNow()], cat = w?.cat, now = performance.now() / 1000, d = at ? Math.hypot(at.x - P.pos.x, at.y - P.pos.y, at.z - P.pos.z) : -1;
   if (streak === 1) sLife = {}; // the first since you last went down
   sLife[cat] = (sLife[cat] | 0) + 1;
   const dbl = sLast.cat === cat && now - sLast.t < 3 && !sLast.used; sLast = { t: now, cat, used: dbl }; // two inside three seconds; a third starts a new pair

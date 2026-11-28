@@ -285,7 +285,7 @@ function worldTick(dt, down) {
     dashMove(z, z.g.position, z.r, dt); // a Skyrunner bot's dash
     if (z.burn > 0) { // burning
       z.burn -= dt;
-      if ((z.burnT = (z.burnT ?? 0) - dt) <= 0) { z.burnT = .25; zFrom = z.burnPid | 0; hurtZombie(z, z.burnDmg, z.g.position.clone().setY(z.g.position.y + z.scale * 1.2), false, true, z.burnBy ?? null); zFrom = 0; } // co-op: a teammate's fire pays them
+      if ((z.burnT = (z.burnT ?? 0) - dt) <= 0) { z.burnT = .25; zFrom = z.burnPid | 0; withGun(z.burnGun, () => hurtZombie(z, z.burnDmg, z.g.position.clone().setY(z.g.position.y + z.scale * 1.2), false, true, z.burnBy ?? null)); zFrom = 0; } // co-op: a teammate's fire pays them
       if (z.dead) continue;
     }
     if (z.dummy) continue; // the range runs its dummies

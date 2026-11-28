@@ -564,7 +564,7 @@ function chainJumps(first, w, by, L, deal = true) {
     if (deal) {
       const d = w.dmg * CHAIN_FALL ** n * (by ? BOT.dmgMul : 1), from = at === YOU_T ? net.pid : at.pid | 0;
       if (best === YOU_T) hurtPlayer(Math.max(1, Math.round(d)), false, by, false, 9, from, n);
-      else hurtZombie(best, d, _ch1.clone(), false, false, by, 9, from, n);
+      else withGun(w.id, () => hurtZombie(best, d, _ch1.clone(), false, false, by, 9, from, n));
     }
     done.add(best); at = best;
   }
@@ -823,7 +823,7 @@ function fireFlare(w, from = null, dir = null, by = null, opts = {}) {
   const id = opts.ghost ? opts.id : net.launch(w.id, from, dir, by);
   const m = shotMesh(w, opts.ghost && !by ? -1 : altBy(by, gi(w.id)));
   m.position.copy(from).addScaledVector(dir, .6); scene.add(m);
-  flares.push({ m, v: dir.clone().multiplyScalar(FLARE_SPD), life: 3, dmg: w.dmg, burn: w.burn, burnT: w.burnT, trail: 0, by, ghost: !!opts.ghost, id });
+  flares.push({ m, v: dir.clone().multiplyScalar(FLARE_SPD), life: 3, dmg: w.dmg, burn: w.burn, burnT: w.burnT, trail: 0, by, ghost: !!opts.ghost, id, g: w.id });
 }
 // flare landing effect
 function flareFx(p) { burst(p, 0xffaa33, 14); burst(p, 0xff4a1a, 8); sfx('flareHit', { at: p }); }
@@ -851,13 +851,13 @@ function updateFlares(dt) {
       const zz = hit?.object.userData.zombie;
       if (zz && !zz.dead) {
         const head = !!hit.object.userData.head;
-        hurtZombie(zz, f.dmg * (head ? 1.5 : 1), hit.point, head, false, f.by, 5, f.id);
+        withGun(f.g, () => hurtZombie(zz, f.dmg * (head ? 1.5 : 1), hit.point, head, false, f.by, 5, f.id));
         if (!zz.dead && !(zz.type === 'bot' && friendly(f.by, zz))) applyBurn(zz, f.burnT, f.burn, f.by, 'flare', true);
       }
       for (const o of zombies) {
         if (o === zz || o === f.by || o.dead) continue;
         const c = o.g.position.clone().setY(o.g.position.y + o.scale), od = c.distanceTo(p);
-        if (od < FLARE_R + o.r) hurtZombie(o, Math.round(FLARE_SPLASH * (1 - Math.min(1, od / FLARE_R) * .6)), c, false, false, f.by, 6, f.id);
+        if (od < FLARE_R + o.r) withGun(f.g, () => hurtZombie(o, Math.round(FLARE_SPLASH * (1 - Math.min(1, od / FLARE_R) * .6)), c, false, false, f.by, 6, f.id));
       }
       continue;
     }

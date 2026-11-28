@@ -417,7 +417,7 @@ net = (() => {
   }
   const bodyOf = who => who === pid ? null : remotes.get(who)?.body ?? null;
   const recOf = who => who === pid ? youRec : remotes.get(who)?.rec ?? null;
-  const centre = new THREE.Vector3();
+  const centre = new THREE.Vector3(), youHit = new Map(); // youHit: the gun behind your last hit on each of them
   function damage(m) {
     const pt = m.p ? centre.set(m.p[0], m.p[1], m.p[2]) : null;
     if (m.v === pid) {
@@ -430,6 +430,7 @@ net = (() => {
       if (m.launch && !m.launch[4]) netLaunch(P, new THREE.Vector3(P.pos.x, P.pos.y + 1, P.pos.z), m); // someone else's blast throws you
       return;
     }
+    if (m.by === pid && gi(m.gun) !== undefined) youHit.set(m.v, gi(m.gun)); // a burn carries no gun, so it keeps the one that lit it
     const r = remotes.get(m.v); if (!r) return;
     r.rec.alive = true;
     const b = r.body; if (!b) return;
@@ -470,13 +471,15 @@ net = (() => {
     b.hp = m.hp; if (from) soulFly(from, b.g.position.clone().setY(b.g.position.y + 1.2));
   }
   function died(m) {
+    const mine = youHit.get(m.v); youHit.delete(m.v);
     const killer = m.by && m.by !== m.v ? recOf(m.by) : null, victim = recOf(m.v);
     if (victim) {
       feed(killer ? `${nameTag(killer)} ${m.head ? ico('head') : ico('skull')} ${nameTag(victim)}` : `${nameTag(victim)} ${ico('skull')}`);
       const st = killer && STREAKS[m.streak]; if (st) feed(`${nameTag(killer)} <b style="color:#8ff0b6">${st[1]}!</b>`);
     }
     if (m.by === pid && m.v !== pid) {
-      killNotice(`KILL${m.head ? ' · HEADSHOT' : ''}`, m.streak, m.head, eventKill(m.head)); hitMarker('kill'); missionKill(m.head, m.streak); seasonKill(m.head, victim?.b?.g.position, m.streak); gsKill(m.head, m.streak);
+      killGun = mine ?? -1; // counted for the gun that did it, whatever you hold by now
+      killNotice(`KILL${m.head ? ' · HEADSHOT' : ''}`, m.streak, m.head, eventKill(m.head)); hitMarker('kill'); missionKill(m.head, m.streak); seasonKill(m.head, victim?.b?.g.position, m.streak); gsKill(m.head, m.streak); killGun = -1;
     } else if ((m.assists || []).includes(pid)) toast('+15 ASSIST', '#e8e8e8');
     if (m.v === pid) {
       alive = false; readySent = false; respawnAt = m.respawnAt || now() + 3000;
@@ -934,7 +937,7 @@ net = (() => {
   Object.assign(api, {
     selfRec: () => makeRemoteRec({ pid, name: myName, css: '#8ff0b6', look: prof.look.px ? { ...lookSent(), px: prof.look.px } : lookSent(), gear: myGear() }), rival: rivalRec, rdy: () => send({ t: 'rdy' }),
     coopTick, mates: () => mateList, recOf, zHit, zEvent: e => { if (zev.length < 60) zev.push(e); }, zHurt: h => { if (zhurts.length < 20) zhurts.push(h); }, zSend: send,
-    now, start, again, leave, onLock, claim, burn, shot: (w, by) => { if (!api.on) return; shotN++; if (by) { const h = hostedOf(by); if (h) h.fired++; } else fired++; }, launch: launchP, boom, patch, ev: k => { if (api.on) evFlags |= k === 'djump' ? 64 : k === 'dash' ? 256 : k === 'full' ? 4096 : 32; },
+    now, start, again, leave, onLock, claim, burn, flush: () => { if (fired || hits.length) sendState(); }, shot: (w, by) => { if (!api.on) return; shotN++; if (by) { const h = hostedOf(by); if (h) h.fired++; } else fired++; }, launch: launchP, boom, patch, ev: k => { if (api.on) evFlags |= k === 'djump' ? 64 : k === 'dash' ? 256 : k === 'full' ? 4096 : 32; },
     matchTick, duelElse, applyRemote, roster: () => { recs = roster.recs; youRec = roster.youRec; }, chat: text => send({ t: 'chat', text }), report: (pid, why) => send({ t: 'report', pid, why }), probe, pick,
   });
   Object.defineProperties(api, { // read live

@@ -57,7 +57,7 @@ function updateWisps(dt) {
       net.boom(o.id, p, o.by); wispPop(p);
       if (onYou) { const head = p.y > P.pos.y + 1.45; hurtPlayer(Math.round(o.dmg * (head ? HEAD_MUL : 1)), false, o.by, head, 5, o.id); }
       const zz = hit?.object.userData.zombie;
-      if (zz && !zz.dead) { const head = !!hit.object.userData.head; hurtZombie(zz, o.dmg * (head ? HEAD_MUL : 1), hit.point, head, false, o.by, 5, o.id); }
+      if (zz && !zz.dead) { const head = !!hit.object.userData.head; withGun(o.g, () => hurtZombie(zz, o.dmg * (head ? HEAD_MUL : 1), hit.point, head, false, o.by, 5, o.id)); }
       continue;
     }
     o.p.addScaledVector(o.v, dt); wispDraw(o);
@@ -200,7 +200,7 @@ function updateSaws(dt) {
       o.cut.add(zz); sawEnd(p, true);
       if (o.ghost) continue; // the server says what someone else's did
       if (onYou) { const head = p.y > P.pos.y + 1.45; hurtPlayer(Math.round(d * (head ? HEAD_MUL : 1)), false, o.by, head, 5, o.id); }
-      else if (!zz.dead) { const head = !!hit.object.userData.head; hurtZombie(zz, d * (head ? HEAD_MUL : 1), p, head, false, o.by, 5, o.id); }
+      else if (!zz.dead) { const head = !!hit.object.userData.head; withGun(o.g, () => hurtZombie(zz, d * (head ? HEAD_MUL : 1), p, head, false, o.by, 5, o.id)); }
     }
     if (hit && o.left > 0 && o.life > 0) { // skips off a wall
       grenN.copy(hit.face?.normal ?? grenUp).transformDirection(hit.object.matrixWorld); if (grenN.dot(o.v) > 0) grenN.negate();
@@ -268,7 +268,7 @@ function boomerRay(o, from, dir, far, cut, pass, edge = false) { // what it cuts
     if (!z) { wall = h; break; }
     if (z.dead || z === o.by || cut.has(z) || friendly(o.by, z)) continue;
     cut.add(z); sfx('boomHit', { at: h.point, far: 30 });
-    if (!o.ghost) { const head = !edge && !!h.object.userData.head; hurtZombie(z, o.dmg * (head ? HEAD_MUL : 1), h.point.clone(), head, false, o.by, 5, o.id, pass); } // the server says what someone else's did
+    if (!o.ghost) { const head = !edge && !!h.object.userData.head; withGun(o.g, () => hurtZombie(z, o.dmg * (head ? HEAD_MUL : 1), h.point.clone(), head, false, o.by, 5, o.id, pass)); } // the server says what someone else's did
   }
   if (o.by && !o.ghost && !cut.has(YOU_T) && !friendly(o.by, YOU_T) && respawnT <= 0 && !dead && rayHitsYou(ray2.ray, far) < (wall ? wall.distance : Infinity)) {
     cut.add(YOU_T); const p = youHitP.clone(), head = !edge && p.y > P.pos.y + 1.45; sfx('boomHit', { at: p, far: 30 });

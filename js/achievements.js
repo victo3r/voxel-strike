@@ -86,7 +86,7 @@ function achCount(fn) {
   renderAchBtn();
 }
 function achKill(head, streak) {
-  const cat = BASE[cur]?.cat;
+  const cat = BASE[killGunNow()]?.cat;
   achCount((n, A) => { n.k = (n.k | 0) + 1; if (head) n.h = (n.h | 0) + 1; if (cat === 'melee') n.ml = (n.ml | 0) + 1; if (streak) n.st = Math.max(n.st | 0, streak); if (cat) A.used[cat] = 1; });
 }
 const achWave = (w, coop) => achCount(n => { n.zw = Math.max(n.zw | 0, w); if (coop) n.cw = Math.max(n.cw | 0, w); });

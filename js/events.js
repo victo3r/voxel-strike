@@ -41,7 +41,7 @@ function eventAdd(n) {
 }
 // what counts: kills on players and bots (the bonus comes when the match ends), a match's XP, zombie waves' XP
 function eventKill(head) {
-  const E = eventNow(), n = (head ? E.head | 0 : 0) + (E.cat && BASE[cur]?.cat === E.cat ? E.per : 0);
+  const E = eventNow(), n = (head ? E.head | 0 : 0) + (E.cat && BASE[killGunNow()]?.cat === E.cat ? E.per : 0);
   if (evGame) evGame.bonus += n;
   return n;
 }

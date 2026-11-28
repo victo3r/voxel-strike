@@ -46,7 +46,7 @@ function missionXpTake() { const M = prof.missions, x = M?.xp | 0; if (x) M.xp =
 // what counts
 function missionKill(head, streak) {
   achKill(head, streak);
-  const cat = BASE[cur]?.cat;
+  const cat = BASE[killGunNow()]?.cat;
   missionStep(m => m.k === 'kills' || m.k === 'cat' && m.c === cat, n => n + 1);
   if (head) missionStep(m => m.k === 'head', n => n + 1);
   if (streak) missionStep(m => m.k === 'streak', n => Math.max(n, streak));
