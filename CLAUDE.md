@@ -124,3 +124,5 @@ builds from `main` too and shows the move popup (`js/moved.js`) until it is take
   are easy to break go in `../voxel-strike-server/docs/game-notes.md` (private); read it before changing a system and keep it
   up to date.
 - Browser-default UI (scroll bars and the like) should be styled to match the game's UI.
+- Text is in Blocky, the game's own pixel font (`font/blocky.ttf`): write `Blocky,monospace`, never plain `monospace`, in CSS and canvas fonts alike. Its letters
+  are drawings in `../voxel-strike-server/scripts/make-font.mjs`, which writes the file; change the `?v=` on the font's two addresses (style.css, index.html) when it changes.

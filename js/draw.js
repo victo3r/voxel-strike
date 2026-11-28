@@ -103,7 +103,7 @@ function redraw(hover) {
     g.strokeRect(X + g.lineWidth / 2, Y + g.lineWidth / 2, w * K - g.lineWidth, h * K - g.lineWidth);
     if (hg && !lit) { g.fillStyle = 'rgba(16,20,22,.45)'; g.fillRect(X, Y, w * K, h * K); }
   }
-  g.font = `bold ${Math.max(11, K * .9 | 0)}px monospace`; g.textAlign = 'center'; g.fillStyle = '#8ff0b6';
+  g.font = `bold ${Math.max(11, K * .9 | 0)}px Blocky,monospace`; g.textAlign = 'center'; g.fillStyle = '#8ff0b6';
   for (const [t, x, y] of labels) g.fillText(t, x, y);
   if (hover && dr.part) {
     const b = blockOf(...hover);

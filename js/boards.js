@@ -146,7 +146,7 @@ function renderCard() {
     `<div class="cLv">LVL ${c.lv} <small>ID #${c.id}</small></div></div></div>`;
   let body;
   if (cardEdit && mine) { // your own: pick the frame and the background
-    const grid = (k, title) => `<div class="cSec">${title}</div><div class="avGrid">${AV[k].map(X => { const has = avHas(k, X), on = K.av[k] === X.id;
+    const grid = (k, title) => `<div class="cSec">${title}</div><div class="avGrid">${AV[k].filter(X => !X.season || avHas(k, X) || seasonOn(X.season)).map(X => { const has = avHas(k, X), on = K.av[k] === X.id; // a season's in its month, after that only if it's yours
       return `<button class="avPick${on ? ' on' : ''}${has ? '' : ' lk'}" data-av="${k}:${X.id}" ${has ? '' : 'disabled'}>${avatar(K.look, { ...K.av, [k]: X.id })}<b>${X.name}</b><small>${has ? (on ? 'ON' : '') : avHow(X)}</small></button>`; }).join('')}</div>`;
     body = grid('f', 'FRAME') + grid('b', 'BACKGROUND');
   } else body =

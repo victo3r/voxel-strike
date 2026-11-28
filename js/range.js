@@ -78,7 +78,7 @@ function rangeHit(b, dmg, head, quiet, at) {
 }
 function numDraw(n) {
   const g = n.c.getContext('2d'), txt = String(Math.max(1, Math.round(n.v))), big = n.head ? 34 : n.quiet ? 22 : 28;
-  g.clearRect(0, 0, 96, 40); g.font = `bold ${big}px monospace`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+  g.clearRect(0, 0, 96, 40); g.font = `bold ${big}px Blocky,monospace`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
   g.lineWidth = 6; g.strokeStyle = '#000'; g.strokeText(txt, 48, 21); g.fillStyle = n.head ? '#ffd23a' : n.quiet ? '#ff9a4a' : '#ffffff'; g.fillText(txt, 48, 21);
   n.s.material.map.needsUpdate = true; n.s.scale.set(.096, .04, 1);
 }

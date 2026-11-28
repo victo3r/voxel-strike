@@ -25,7 +25,7 @@ let sens = { ...DEFAULT_SENS };
 try { const s = JSON.parse(localStorage.getItem('voxelstrike-sens')); if (s) for (const k in sens) if (s[k] > 0) sens[k] = s[k]; } catch {}
 const saveSens = () => { try { localStorage.setItem('voxelstrike-sens', JSON.stringify(sens)); } catch {} };
 // field of view
-const FOV_DEF = 75, FOV_MIN = 60, FOV_MAX = 90;
+const FOV_DEF = 75, FOV_MIN = 60, FOV_MAX = 100;
 let fovBase = FOV_DEF;
 try { const f = +localStorage.getItem('voxelstrike-fov'); if (f >= FOV_MIN && f <= FOV_MAX) fovBase = f; } catch {}
 function renderSens() {

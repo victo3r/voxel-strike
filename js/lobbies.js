@@ -544,9 +544,18 @@ function lobbyShadow(dt) { // you and what's round you cast shadows from the lob
   if ((lobShadowT -= dt) < 0) { lobShadowT = .3; shadowFlags(lobbyScene); }
   renderer.shadowMap.needsUpdate = true;
 }
+// the page stays dark until the first map is drawn (or three seconds are up), so you and it come up together (main.js bootDone)
+let showWaitT = 0;
+function showWait() {
+  if (!inLobby || !isShow() || !SHOW.on) return false;
+  showWaitT ||= performance.now();
+  if (!SHOW.drawn && performance.now() - showWaitT < 3000) return true;
+  if (SHOW.drawn) SHOW.fade = 0; // all there at once
+  return false;
+}
 // draw the lobby (main.js): the showcase's map first, then you on your platform over it
 function lobbyDraw(dt) {
-  if (!isShow() || !SHOW.on || bootFrames >= 0 || typeof net !== 'object' || net.on) { lobbyShadow(dt); renderer.render(lobbyScene, lobbyCam); return; } // loaded first; never with a room open
+  if (!isShow() || !SHOW.on || typeof net !== 'object' || net.on) { lobbyShadow(dt); renderer.render(lobbyScene, lobbyCam); return; } // never with a room open
   const now = performance.now(), rdt = Math.min(.1, (now - (SHOW.last || now)) / 1000); SHOW.last = now; // the camera keeps to the clock, not the game's capped steps
   const one = lobbyCur.show !== true, mp = musicLobbyPos(), want = one ? 0 : mp ? mp.i : SHOW.i < 0 ? SHOW.next : (SHOW.clock += dt) >= SHOW_T ? SHOW.next : SHOW.i; // a lobby with one map stays on it
   if (want !== SHOW.i) showGo(want);

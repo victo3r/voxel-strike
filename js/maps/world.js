@@ -454,7 +454,12 @@ function makeNav(M, ref0, sea = () => false) {
     const c = NAV.nodeCol[u];
     return { x: gx(c % NG), y: NAV.Y[u], z: gx(c / NG | 0) };
   };
-  const around = (p, t) => Math.abs(t.y - p.y) > 1.3 ? nav(p, t) : null; // someone up or down a level: take the way round
+  const around = (p, t) => { // someone up or down a level, or with something between you that you can see over: take the way round
+    if (Math.abs(t.y - p.y) > 1.3) return nav(p, t);
+    if (!navReady()) return null;
+    const g = nodeNear(t.x, t.z, t.y ?? p.y, false, .6, 3);
+    return g >= 0 && !straight(p, g) ? nav(p, t) : null;
+  };
   const top = (x, z) => { if (!navReady()) return null; const c = colOf(x, z); for (let n = NAV.colStart[c]; n < NAV.colStart[c + 1]; n++) if (NAV.main[n]) return NAV.Y[n]; return null; };
   const land = (x, z, minY = -1e9) => { const c = colOf(x, z); for (let n = NAV.colStart[c]; n < NAV.colStart[c + 1]; n++) if (NAV.main[n] && NAV.Y[n] > minY) return true; return false; };
   return { nav, around, top, land, ready: navReady, data: () => NAV, nodeNear: (...a) => nodeNear(...a) };

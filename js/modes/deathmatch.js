@@ -219,7 +219,7 @@ const BOT_LOOKS = [
   { shirt: [30, 150, 150], css: '#5fe0d8' },
   { shirt: [200, 190, 50], css: '#f0e45a' },
 ];
-const TAG_FONT = 'bold 13px monospace';
+const TAG_FONT = 'bold 13px Blocky,monospace';
 function tagMat(name, css) { // name tag over its head
   const c = document.createElement('canvas'), g = c.getContext('2d');
   g.font = TAG_FONT; c.width = Math.ceil(g.measureText(name).width) + 6; c.height = 16;
@@ -552,6 +552,12 @@ function respawnYou(x, z, yaw) {
 
 const eye = new THREE.Vector3(), beamTo = new THREE.Vector3(), aimV = new THREE.Vector3(), dirV = new THREE.Vector3(), hitV = new THREE.Vector3(), losDir = new THREE.Vector3();
 const losRay = new THREE.Raycaster(), pBox = new THREE.Box3();
+// room to step that way: nothing solid there and no long drop (bots feel for it before they strafe or back up)
+const STEP_FEEL = .7, STEP_DROP = 1.6;
+function stepFree(pos, ux, uz, r, d = STEP_FEEL) {
+  const x = pos.x + ux * d, z = pos.z + uz * d;
+  return !blocked(x, z, r, pos.y + STEP, pos) && pos.y - groundAt(x, z, r, pos.y + STEP) < STEP_DROP;
+}
 function clearLine(a, c) { // line of sight (crates block, the fence doesn't)
   losDir.subVectors(c, a); const d = losDir.length(); if (d < .01) return true;
   losRay.set(a, losDir.divideScalar(d)); losRay.far = d;
@@ -898,6 +904,9 @@ function updateBot(b, dt) {
     if (S.plant && radial && dist > keep[0] * .6 && dist < keep[1] * 1.6) radial = 0;
     if (b.reload > 0 && dist < keep[1] + 4) radial = -1;
     if ((b.strafeT -= dt) <= 0) { b.strafeT = S.strafeT[0] + Math.random() * S.strafeT[1]; b.strafe = Math.random() < S.stand ? 0 : Math.random() < .5 ? -1 : 1; }
+    const sx = dz / dist, sz = -dx / dist; // its right as it faces the target
+    if (b.strafe && !b.vy && !stepFree(pos, sx * b.strafe, sz * b.strafe, b.r)) b.strafe = stepFree(pos, -sx * b.strafe, -sz * b.strafe, b.r) ? -b.strafe : 0; // a wall or a drop that side: the other, or stay put
+    if (radial < 0 && !b.vy && !stepFree(pos, -dx / dist, -dz / dist, b.r)) radial = 0; // nor back off a ledge or into a wall
     side = b.strafe * (sniper && b.aimT > 0 ? .3 : 1);
   }
   const pad = !sees && b.hp < b.maxHp ? nearPad(pos, b.hp <= PAD_LOW ? PAD_FAR : PAD_NEAR) : null;
@@ -945,10 +954,10 @@ function updateBot(b, dt) {
     if (!walk(pos.x, pos.z + mz)) bump = true;
     const lp = bump && grounded && MAP.leap?.(pos, mx, mz); // a gap you can jump
     if (lp) { b.vy = 9; b.leap = { x: lp.x, z: lp.z, s: lp.s, t: 1.2 }; }
-    if (bump && sees) b.strafe = -b.strafe;
     if (dt > 0) { b.vx = (pos.x - ox) / dt; b.vz = (pos.z - oz) / dt; }
     if (mv > spd * .6 && Math.hypot(pos.x - ox, pos.z - oz) < BOT.speed * dt * .3 && b.detour <= 0) { // not while still speeding up
       b.detour = .5 + Math.random() * .4; b.detourDir = Math.random() < .5 ? -1 : 1;
+      if (!stepFree(pos, uz * b.detourDir, -ux * b.detourDir, b.r) && stepFree(pos, -uz * b.detourDir, ux * b.detourDir, b.r)) b.detourDir = -b.detourDir; // the side with room
       if (!b.vy && Math.random() < .4) b.jumpT = 0; // stuck: try a hop
     }
     // hop now and then like a player

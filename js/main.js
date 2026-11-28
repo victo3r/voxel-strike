@@ -460,13 +460,13 @@ function worldTick(dt, down) {
 
 const lanA = { x: 0, z: 0 }, lanV = { x: 0, z: 0 }; // the Void Lantern's swing
 const clock = new THREE.Clock();
-// fade the buttons in once the lobby is drawn
+// the lobby fades up once it's drawn, its map with it, and its buttons slide in
 let bootFrames = 0;
 function bootDone() {
-  if (bootFrames < 0 || ++bootFrames < 3) return;
-  bootFrames = -1; cgLoaded(); funnelBoot(); soundsLater(); // loaded: tell CrazyGames, then make the rest of the sounds
+  if (bootFrames < 0 || ++bootFrames < 3 || showWait()) return;
+  bootFrames = -1; cgLoaded(); funnelBoot(); // loaded: tell CrazyGames
   document.body.classList.replace('boot', 'booting');
-  setTimeout(() => document.body.classList.remove('booting'), 600);
+  setTimeout(() => { document.body.classList.remove('booting'); soundsLater(); }, 1000); // the rest of the sounds once the buttons are in
 }
 // FPS counter
 let fpsN = 0, fpsT = 0;
