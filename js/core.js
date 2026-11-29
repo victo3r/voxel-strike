@@ -84,7 +84,7 @@ function tex(draw, rx = 1, ry = 1) {
 }
 // round things are made of pixels too: stepped tubes, balls, cones, rings and discs that stand in for three's smooth ones (the same sizes, and a picture wraps them the same way)
 const pxFor = r => r < .3 ? 1 / 16 : r < 1.2 ? 1 / 8 : r < 4 ? 1 / 4 : 1; // the pixel for something this big
-function pxSolid(N, ys, cx, inside, uvAt, ends = true) { // N cells across (x and z), each cx wide, in layers between the heights in ys; ends: its top and bottom faces too
+function pxSolid(N, ys, cx, inside, uvAt, ends = true) { // N cells across (x and z), each cx wide, in layers between the heights in ys; ends: its top and bottom faces too ('top': the top one only)
   const L = ys.length - 1, h = (N - 1) / 2, on = new Uint8Array(N * N * L), pos = [], nor = [], uv = [], idx = [];
   for (let j = 0; j < L; j++) for (let k = 0; k < N; k++) for (let i = 0; i < N; i++) if (inside(i - h, j, k - h)) on[(j * N + k) * N + i] = 1;
   const at = (i, j, k) => i >= 0 && i < N && k >= 0 && k < N && j >= 0 && j < L && on[(j * N + k) * N + i];
@@ -101,7 +101,7 @@ function pxSolid(N, ys, cx, inside, uvAt, ends = true) { // N cells across (x an
     if (!at(i, j, k + 1)) quad([[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], [0, 0, 1]);
     if (!at(i, j, k - 1)) quad([[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0]], [0, 0, -1]);
     if (!at(i, j + 1, k) && (ends || j < L - 1)) quad([[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]], [0, 1, 0]);
-    if (!at(i, j - 1, k) && (ends || j)) quad([[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]], [0, -1, 0]);
+    if (!at(i, j - 1, k) && (ends === true || j)) quad([[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]], [0, -1, 0]);
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
@@ -112,7 +112,7 @@ const PX_TAU = Math.PI * 2, pxTurn = (x, z) => (Math.atan2(x, z) / PX_TAU + 1) %
 function pxCyl(rt, rb = rt, h = 1, _n, _hs, open = false, px = pxFor(Math.max(rt, rb))) {
   const R = Math.max(rt, rb), N = Math.max(1, Math.round(2 * R / px)), nl = Math.abs(rt - rb) < px * .6 ? 1 : Math.max(1, Math.round(h / px)), ys = Array.from({ length: nl + 1 }, (_, j) => -h / 2 + h * j / nl); // a taper under a pixel is no taper
   const least = N % 2 ? .1 : .75, rr = j => nl < 2 ? N / 2 : Math.max(least, N / 2 * (rb + (rt - rb) * (rt < rb ? j : j + 1) / nl) / R); // each step as wide as its wide end, never thinner than the middle pixels
-  const g = pxSolid(N, ys, 2 * R / N, (x, j, z) => Math.hypot(x, z) <= rr(j), (q, n) => n[1] ? [q[2] / (2 * R) + .5, q[0] / (2 * R) * n[1] + .5] : [pxTurn(q[0], q[2]), q[1] / h + .5], !open);
+  const g = pxSolid(N, ys, 2 * R / N, (x, j, z) => Math.hypot(x, z) <= rr(j), (q, n) => n[1] ? [q[2] / (2 * R) + .5, q[0] / (2 * R) * n[1] + .5] : [pxTurn(q[0], q[2]), q[1] / h + .5], open ? rt ? false : 'top' : true); // an open cone is open underneath, never at its point
   g.parameters = { radiusTop: rt, radiusBottom: rb, height: h }; return g;
 }
 const pxN = r => Math.max(1, Math.round(2 * r / pxFor(r))); // how many pixels across something this big is

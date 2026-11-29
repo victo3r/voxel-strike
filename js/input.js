@@ -40,11 +40,12 @@ function renderSens() {
 }
 document.querySelectorAll('.sliders .mute').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); const k = b.dataset.m; setMute(k, !mutes[k]); renderSens(); if (!mutes.sfx) sfx('ui'); }));
 // other control options
-const DEFAULT_OPTS = { aa: TOUCH ? 2 : 0, toggleAim: false, wheel: true, chat: true, auto: TOUCH }; // thumbs get aim help and auto fire
+const DEFAULT_OPTS = { aa: TOUCH ? 1 : 0, toggleAim: false, wheel: true, chat: true, auto: TOUCH }; // thumbs get aim help and auto fire
 let opts = { ...DEFAULT_OPTS };
 try { const o = JSON.parse(localStorage.getItem('voxelstrike-opts')); if (o) for (const k in opts) if (typeof o[k] === typeof opts[k]) opts[k] = o[k]; } catch {}
+opts.aa = opts.aa > 0 ? 1 : 0; // it's off or on now (there was a medium)
 const saveOpts = () => { try { localStorage.setItem('voxelstrike-opts', JSON.stringify(opts)); } catch {} };
-const AA_DESC = ['Off', 'Slows your aim near enemies and nudges it onto them, but fast flicks get no help', 'Like low but stronger'];
+const AA_DESC = ['Off', 'Slows your aim near enemies and nudges it onto them, but fast flicks get no help'];
 function renderOpts() {
   document.querySelectorAll('#aaQ button').forEach(b => b.classList.toggle('sel', +b.dataset.v === opts.aa));
   $('aaDesc').textContent = AA_DESC[opts.aa];
@@ -60,7 +61,7 @@ let aimOn = false;
 renderOpts();
 
 // aim assist: slows your aim near enemies, never moves it on its own
-const AA = [null, { zone: 4.5, slow: .35, pull: .45, follow: .35 }, { zone: 5.5, slow: .42, pull: .6, follow: .45 }];
+const AA = [null, TOUCH ? { zone: 4.5, slow: .35, pull: .45, follow: .35 } : { zone: 4, slow: .26, pull: .32, follow: .26 }]; // on: a light touch for a mouse, a bit more for thumbs
 const AA_SLOW_V = 2, AA_FAST_V = 5.5, AA_RANGE = 80, AA_ACTIVE_MS = 150;
 let aaT = null, aaLastT = 0, aaMoveAt = -1e9, aaFade = 0, aaPrev = null;
 const aaV = new THREE.Vector3(), aaRay = new THREE.Raycaster();

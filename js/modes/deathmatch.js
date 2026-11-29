@@ -959,6 +959,7 @@ function updateBot(b, dt) {
     if (mv > spd * .6 && Math.hypot(pos.x - ox, pos.z - oz) < BOT.speed * dt * .3 && b.detour <= 0) { // not while still speeding up
       b.detour = .5 + Math.random() * .4; b.detourDir = Math.random() < .5 ? -1 : 1;
       if (!stepFree(pos, uz * b.detourDir, -ux * b.detourDir, b.r) && stepFree(pos, -uz * b.detourDir, ux * b.detourDir, b.r)) b.detourDir = -b.detourDir; // the side with room
+      if (!t && b.roam && (b.roam.stuck = (b.roam.stuck | 0) + 1) >= 2) b.roam.t = 0; // held up twice on the way somewhere: somewhere else, then
       if (!b.vy && Math.random() < .4) b.jumpT = 0; // stuck: try a hop
     }
     // hop now and then like a player

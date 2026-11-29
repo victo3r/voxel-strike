@@ -147,7 +147,7 @@ function update(dt) {
   }
   aiming = opts.toggleAim || TOUCH ? aimOn : held('aim');
   if (reloading > 0) { reloading -= dt; if (reloading <= 0) { const take = Math.min(w.mag - ammo[cur], reserve[cur]); ammo[cur] += take; reserve[cur] -= take; reloadSnd = null; } }
-  kick = Math.max(0, kick - dt * kickFall(w)); boomCatchK = Math.max(0, boomCatchK - dt / CATCH_T); // gun settles after a shot
+  kick = Math.max(0, kick - dt * kickFall(WEAPONS[gunShown] ?? w)); boomCatchK = Math.max(0, boomCatchK - dt / CATCH_T); // gun settles after a shot
   if (inspT >= 0) { const t0 = inspT; inspT += dt; if (!w.melee || kick > 0 || swapOff > 0 || respawnT > 0 || gunShown !== cur || inspT >= inspLen(w)) inspT = -1; else inspSnd(w, t0, inspT); }
   wandOn -= dt; wandK = Math.max(0, Math.min(1, wandK + dt * (wandOn > 0 && gunShown === cur ? 14 : -4)));
   tickCross(dt, BASE[cur]); lobAim(w);
@@ -221,7 +221,7 @@ function update(dt) {
   reloadSwap(vmRl, w.id, rk, gunMag, scene); // mag swap
   if (rk >= 0 && w.id === 'eradicator' && reloading / reloadFull < .12) gunSpinV = Math.max(gunSpinV, 16);
   // weapon swap
-  if (sw > 0) { const e = sw * sw * (3 - 2 * sw); if (vhold === 'pole') poleDown(e); else { vm.position.y -= e * .5; vm.rotation.x -= e * .9; } }
+  if (sw > 0) { const e = sw * sw * (3 - 2 * sw); if (vhold === 'pole') poleDown(e); else { vm.position.y -= e * swapDrop(); vm.rotation.x -= e * SWAP_FP.tip; } }
   // reload ring
   const rl = $('rl');
   const chg = w.charge && chargeT > 0 ? chargeT / w.charge : 0; // the Aurora Rail's charge fills the same ring
@@ -459,6 +459,19 @@ function worldTick(dt, down) {
 }
 
 const lanA = { x: 0, z: 0 }, lanV = { x: 0, z: 0 }; // the Void Lantern's swing
+const SWAP_FP = { drop: .5, tip: .9 }; // a gun put away tips forward and sinks, this far at least
+// how far the gun on screen has to sink to be out of sight once it's tipped right forward, as it is this frame on this view: one gun must never turn into the next where you can see it
+const _sdM = new THREE.Matrix4(), _sdV = new THREE.Vector3();
+function swapDrop() {
+  const rx = vm.rotation.x, t = Math.tan(fovBase * Math.PI / 360); let d = SWAP_FP.drop;
+  vm.rotation.x = rx - SWAP_FP.tip; vm.updateMatrixWorld(true); _sdM.copy(camera.matrixWorld).invert();
+  vm.traverse(o => {
+    if (!o.isMesh || !o.geometry) return; for (let v = o; v && v !== vm; v = v.parent) if (!v.visible) return;
+    if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); const b = o.geometry.boundingBox;
+    for (let k = 0; k < 8; k++) { _sdV.set(k & 1 ? b.max.x : b.min.x, k & 2 ? b.max.y : b.min.y, k & 4 ? b.max.z : b.min.z).applyMatrix4(o.matrixWorld).applyMatrix4(_sdM); if (_sdV.z < 0) d = Math.max(d, _sdV.y - _sdV.z * t + .04); } // each corner below the bottom edge at its own depth
+  });
+  vm.rotation.x = rx; vm.updateMatrixWorld(true); return d;
+}
 const clock = new THREE.Clock();
 // the lobby fades up once it's drawn, its map with it, and its buttons slide in
 let bootFrames = 0;
