@@ -70,29 +70,42 @@ const giftArt = (k, id) => k === 'lobby' ? `<span class="lc">${ico(lobbyById(id)
 // a present for each day, in 3D: its paper, ribbon and shape go by the day (gold for one with something to wear or show), and it stands open once it's yours
 const GIFT_PAPER = [[0xc8322c, 0xf4e8c0], [0x2f8a4c, 0xc8322c], [0xf2f2ee, 0xc8322c], [0x2c5fb0, 0xe8eef6]], GIFT_GOLD = [0xe0b234, 0xc8322c], GIFT_SHAPE = [[12, 20, 12], [10, 26, 10], [15, 15, 12]]; // [paper, ribbon]; [half width, height, half depth]
 const giftLook = (d, star) => [star ? 4 : (d * 2 + (d / 3 | 0)) % 4, d % 3];
-function giftBoxModel(g, look, shape, open) {
+const GIFT_ROOM = new THREE.BoxGeometry(1.1, 1.15, 1.1); // unseen: the box and its lid are framed alike for the opening
+function giftBoxModel(g, look, shape, open, part = '') { // part: 'body' (no lid, a light inside) or 'lid', for the opening
   const [pc, rc] = look === 4 ? GIFT_GOLD : GIFT_PAPER[look], [W, H, D] = GIFT_SHAPE[shape], dark = (c, k) => new THREE.Color(c).multiplyScalar(k).getHex();
   const P = palIdx(pc), PD = palIdx(dark(pc, .72)), R = palIdx(rc), RD = palIdx(dark(rc, .7)), TI = palIdx(0xfbf6ea), B = (x0, y0, z0, x1, y1, z1, k) => [x1 - x0, y1 - y0, z1 - z0, k, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2];
   const box = [B(-W, 0, -D, W, H - 4, D, P), B(-W, H - 5, -D, W, H - 4, D, PD), B(-2, 0, -D, 2, H - 4, D, R), B(-W, 0, -2, W, H - 4, 2, R)]; // the box, a shadow under its lid, ribbon both ways
   const lid = [B(-W - 1, 0, -D - 1, W + 1, 4, D + 1, P), B(-2, 0, -D - 1, 2, 4, D + 1, R), B(-W - 1, 0, -2, W + 1, 4, 2, R), B(-9, 4, -3, -2, 10, 3, R), B(2, 4, -3, 9, 10, 3, R), B(-2, 4, -2, 2, 8, 2, RD)]; // the lid, its bow (no holes in the loops: at this size they'd be all outline)
-  if (open) box.push(B(-W + 2, 3, -D + 2, W - 2, H - 4, D - 2, 0), B(-W + 3, H - 9, -D + 3, -W + 8, H - 2, -D + 8, TI), B(1, H - 10, 0, 6, H - 3, 5, TI), B(-3, H - 8, -D + 3, 2, H - 5, -D + 6, TI)); // empty, tissue paper left in it
+  if (part) box.push(B(-W + 2, 3, -D + 2, W - 2, H - 4, D - 2, 0), B(-W + 2, 3, -D + 2, W - 2, 5, D - 2, palIdx(0xffe9a0, true)));
+  else if (open) box.push(B(-W + 2, 3, -D + 2, W - 2, H - 4, D - 2, 0), B(-W + 3, H - 9, -D + 3, -W + 8, H - 2, -D + 8, TI), B(1, H - 10, 0, 6, H - 3, 5, TI), B(-3, H - 8, -D + 3, 2, H - 5, -D + 6, TI)); // empty, tissue paper left in it
   const add = (list, at) => { const geos = voxelGeos(list, 1 / 32), o = new THREE.Group(); for (const [geo, mat] of [[geos.lit, gunLit], [geos.glow, gunGlow]]) if (geo) { const m = new THREE.Mesh(geo, mat); m.userData.shared = true; o.add(m); } at(o); g.add(o); };
-  add(box, () => {});
-  add(lid, o => open ? (o.position.set((W + 5) / 32, 3 / 32, 0), o.rotation.z = -1.15) : o.position.set(0, (H - 4) / 32, 0)); // on the box, or leant against its side
+  if (part !== 'lid') add(box, () => {});
+  if (part !== 'body') add(lid, o => open ? (o.position.set((W + 5) / 32, 3 / 32, 0), o.rotation.z = -1.15) : o.position.set(0, (H - 4) / 32, 0)); // on the box, or leant against its side
+  if (part) { const o = new THREE.Mesh(GIFT_ROOM, CHEST_GHOST); o.position.y = .575; g.add(o); }
 }
+const giftPartPic = (d, star, part) => { const [look, shape] = giftLook(d, star); return modelPic(`gift:${look}:${shape}:${part}`, g => giftBoxModel(g, look, shape, false, part), { yaw: .6, tilt: .36, w: 300, h: 300 }); };
 const giftBoxPic = (d, star, open) => { const [look, shape] = giftLook(d, star); return modelPic(`gift:${look}:${shape}:${open ? 1 : 0}`, g => giftBoxModel(g, look, shape, open), { yaw: .6, tilt: .36, w: 150, h: 140 }); };
 // the things a day's present would bring you now (those of days you missed too)
 function giftItems(S, d) { const out = []; for (let k = 1; k <= d; k++) if (k === d || !giftOpen(k)) for (const key of GIFT_ITEMS) { const id = S.gifts[k - 1][key]; if (id) out.push([key, id, k]); } return out; }
-let giftGot = null; // what the last one held, for the page
+let giftGot = null, giftUid = 0; // what the last one held, for the page
+const GIFT_OPEN = 1.7; // seconds till what was in it is out and NICE! can be pressed
 function giftTake() {
   const S = seasonNow(), d = giftReady(); if (!d) return;
-  const g = S.gifts[d - 1], got = { d, c: g.c | 0, k: g.k | 0, b: g.b | 0, box: g.box, items: [] };
+  const g = S.gifts[d - 1], got = { d, c: g.c | 0, k: g.k | 0, b: g.b | 0, box: g.box, items: [], uid: ++giftUid, t: performance.now() };
   for (const [key, id, day] of giftItems(S, d)) { if (giftHas(key, id)) { if (day === d) got.c += GIFT_ALT; } else { giftGive(key, id); got.items.push([key, id]); } }
   prof.coins += got.c; prof.earned = (prof.earned ?? 0) + got.c; prof.keys = (prof.keys | 0) + got.k; prof.boosts = (prof.boosts | 0) + got.b;
   if (got.box) prof.box = { ...prof.box, [got.box]: (prof.box?.[got.box] | 0) + 1 };
-  giftsProf().got[d] = 1; giftGot = got; saveProf(); sfx('levelUp');
+  giftsProf().got[d] = 1; giftGot = got; saveProf();
   showProf(); renderChests(); renderBoost(); renderSeason(); renderSeasonBtn();
 }
+// what came out, as loot cards: plain things in gold, things to wear or show in the event's colour
+function giftCards(got) {
+  const gold = '#ffd75e', ci = CHESTS.findIndex(c => c.id === got.box), n = (k, w) => `${k} ${w}${k === 1 ? '' : 'S'}`, lc = h => `<span class="lc">${h}</span>`;
+  return [got.c && [lc(COIN), n(got.c, 'COIN'), '', gold], got.k && [lc(ico('key')), n(got.k, 'KEY'), '', gold], got.b && [lc(ico('bolt')), n(got.b, 'BOOSTER'), '', gold], got.box && [`<img src="${chestPic(ci)}">`, CHESTS[ci].name, '', gold],
+    ...got.items.map(([k, id]) => [giftArt(k, id), giftName(k, id).toUpperCase(), GIFT_WORD[k], RARITY.event[1]])].filter(Boolean)
+    .map(([pic, name, kind, rc], k) => `<div class="loot" style="--rc:${rc};--k:${k}"><div class="pic">${pic}</div><b>${name}</b>${kind ? `<small>${kind}</small>` : ''}</div>`);
+}
+function giftSfx() { sfx('chestDrop'); setTimeout(() => sfx('elfBell'), 480); setTimeout(() => sfx('elfBell'), 900); setTimeout(() => sfx('kfx_presentPop'), 1300); setTimeout(() => sfx('levelUp'), 1450); } // it lands, jingles as it hops, and the lid goes
 
 // ---- the page
 let snTab = 'guns', snSel = null;
@@ -104,11 +117,23 @@ function renderSeasonBtn() {
   el.style.setProperty('--sn', S.col); el.classList.toggle('new', n > 0);
   setHTML(el, `${ico('gift')}<b>${S.name}</b><i id="seasonBadge">${n || ''}</i>`);
 }
-const giftTags = g => [g.c && `<span class="ay">${COIN}${g.c}</span>`, g.k && `<span>${ico('key')}${g.k}</span>`, g.b && `<span>${ico('bolt')}${g.b}</span>`, g.box && `<span><img src="${chestPic(CHESTS.findIndex(c => c.id === g.box))}"></span>`].filter(Boolean).join('');
 function renderSeason() {
   if ($('season').style.display !== 'flex') return;
   const S = seasonNow(), box = $('seasonBox'); if (!S?.guns) { $('season').style.display = 'none'; return; }
   box.style.setProperty('--sn', S.col);
+  if (giftGot) { // the opening plays once: nothing redraws it while it runs
+    if (box.dataset.got === String(giftGot.uid)) return; box.dataset.got = giftGot.uid;
+    const d = giftGot.d, star = GIFT_ITEMS.some(k => S.gifts[d - 1][k]), cards = giftCards(giftGot), R = () => Math.random();
+    const cols = [...(star ? GIFT_GOLD : GIFT_PAPER[giftLook(d, star)[0]]), 0xffffff].map(c => '#' + c.toString(16).padStart(6, '0')); // confetti in its paper and ribbon
+    const bits = Array.from({ length: 18 }, (_, k) => `<i style="--a:${(k / 18 * 360 + R() * 18) | 0}deg;--d:${(70 + R() * 90) | 0}px;--c:${cols[k % 3]};--s:${(6 + R() * 6) | 0}px"></i>`).join('');
+    box.innerHTML = `<div class="lbTop"><h1>${ico('gift')} DAY ${d}</h1></div><div class="pzShow" style="--rc:#ffd75e"><div class="pzWon">${cards.join('')}</div>` +
+      `<div class="pzStage"><div class="crays"></div><div class="cflash"></div><div class="cglow"></div><img class="pzBody" src="${giftPartPic(d, star, 'body')}"><img class="pzLid" src="${giftPartPic(d, star, 'lid')}"><div class="cbits">${bits}</div></div>` +
+      `<button id="giftOk" class="snGo ready" style="--k:${cards.length}">NICE!</button></div>`;
+    const st = box.querySelector('.pzStage'), mid = e => [e.offsetLeft + e.offsetWidth / 2, e.offsetTop + e.offsetHeight / 2], [sx, sy] = mid(st);
+    for (const c of box.querySelectorAll('.pzWon .loot')) { const [x, y] = mid(c); c.style.setProperty('--x', sx - x + 'px'); c.style.setProperty('--y', sy - y + 'px'); } // each starts in the box
+    return;
+  }
+  box.dataset.got = '';
   const day = giftReady(), left = seasonLeft(S);
   let h = `<div class="lbTop"><h1>${ico('gift')} ${S.name}</h1><span class="snOnly">${S.only}${left ? ' · ' + left : ''}</span></div>` +
     `<div class="snTabs"><button data-tab="guns" class="${snTab === 'guns' ? 'on' : ''}">WEAPONS${seasonReady().length ? `<i>${seasonReady().length}</i>` : ''}</button><button data-tab="gifts" class="${snTab === 'gifts' ? 'on' : ''}">PRESENTS${day ? '<i>1</i>' : ''}</button></div>`;
@@ -119,7 +144,6 @@ function renderSeason() {
       return `<button class="pz${open ? ' open' : now ? ' now' : miss ? ' miss' : ''}${item ? ' star' : ''}" data-day="${d}"${now ? '' : ' disabled'} title="${item ? GIFT_WORD[item[0]] + ' · ' + giftName(...item) : ''}"><b>${d}</b><img class="pzb" src="${giftBoxPic(d, !!item, open)}">` +
         (item ? `<span class="pzi">${giftArt(...item)}</span>` : '') + `<small>${open ? ico('check') : now ? 'OPEN' : miss ? 'MISSED' : item ? GIFT_WORD[item[0]] : ''}</small></button>`;
     }).join('') + '</div>';
-    if (giftGot) h += `<div class="pzGot"><b>DAY ${giftGot.d}</b>${giftTags(giftGot)}${giftGot.items.map(([k, id]) => `<span class="pzNew">${giftArt(k, id)}${GIFT_WORD[k]} · ${giftName(k, id).toUpperCase()}</span>`).join('')}</div>`;
   } else if (snSel && S.guns.includes(snSel)) {
     const i = gi(snSel), w = BASE[i], [rn, rc] = RARITY[rarOf(w)], n = seasonN(snSel), own = !!prof.guns[snSel], ready = !own && seasonDone(S, snSel);
     h += `<div class="snDet" style="--rc:${rc}"><div class="snPic"><img class="ai" src="${gunPic(i)}"><b>${w.name.toUpperCase()}</b><small>${rn} ${CATS[CAT_I[w.cat]][1]}</small><p>${DESC[w.id] || ''}</p></div><div class="snGoals">` +
@@ -147,7 +171,8 @@ $('season').addEventListener('click', e => {
   else if (b.dataset.tab) { snTab = b.dataset.tab; snSel = null; sfx('ui'); }
   else if (b.dataset.gun) { snSel = b.dataset.gun; sfx('ui'); }
   else if (b.dataset.claim) { seasonClaim(b.dataset.claim); return; }
-  else if (b.dataset.day) { giftTake(); return; }
+  else if (b.dataset.day) { giftTake(); if (giftGot) giftSfx(); return; }
+  else if (b.id === 'giftOk') { if (performance.now() - giftGot.t < GIFT_OPEN * 1000) return; giftGot = null; sfx('ui'); }
   else if (b.dataset.arm) { const k = +b.dataset.arm; $('season').style.display = 'none'; openArmory(); armPage = 'exclusive'; armCat = BASE[k].cat; armSel = k; armPick = true; armDet = false; renderArmory(); return; }
   renderSeason();
 });
