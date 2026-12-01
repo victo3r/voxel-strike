@@ -151,7 +151,7 @@ const DESC = {
   candycane: 'A great big peppermint cane, and it does not taste as sweet as it looks',
   nutcracker: 'Both barrels of a toy soldier with a very big bite',
   northstar: 'Follow the star, it only ever leads to one place',
-  snowglobe: 'Not for the ones who like to stay warm',
+  snowglobe: 'Not for those who like to stay warm',
   delivery: "This Santa isn't so friendly",
   salvo: 'Four tubes, four rockets and a very bad day for anyone in front',
   apex: 'A white tiger of a sniper, sitting at the top of the food chain',

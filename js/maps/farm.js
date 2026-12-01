@@ -25,7 +25,7 @@ const iron = surf(lam({ color: 0x3a3c40 }), 'metal'), rubber = surf(lam({ color:
 const paint = c => surf(lam({ color: c }), 'metal');
 const glass = lam({ color: 0x8ab8d0, emissive: 0x1a2a34 }), dark = lam({ color: 0x2a1e16 }), shutter = paint(0x2f5a3a);
 const decal = o => lam({ ...o, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-const dirtMat = decal({ map: tex(g => { noise(g, [134, 104, 70], 22); g.fillStyle = 'rgba(84,60,38,.35)'; for (let i = 0; i < 8; i++) g.fillRect(Math.random() * 16 | 0, Math.random() * 16 | 0, 2, 1); }) });
+const dirtMat = decal({ map: groundTex('dirt', [134, 104, 70], 1, 22) });
 const furrowMat = decal({ map: tex(g => { noise(g, [112, 86, 56], 18); g.fillStyle = 'rgba(62,42,24,.5)'; for (const x of [2, 3, 10, 11]) g.fillRect(x, 0, 1, 16); }) });
 const waterMat = decal({ color: 0x3a6a8a, emissive: 0x0a1a24 });
 
@@ -87,7 +87,7 @@ const trough = (x0, x1, z0, z1, m = waterMat) => {
 };
 
 // ground: grass, a dirt yard and the lane to the gate
-addGround(160, lam({ map: tex(g => { noise(g, [96, 150, 62], 30); g.fillStyle = 'rgba(40,80,20,.3)'; for (let i = 0; i < 10; i++) g.fillRect(Math.random() * 16 | 0, Math.random() * 16 | 0, 1, 2); }, 320, 320) }));
+addGround(160, lam({ map: groundTex('grass', [96, 150, 62], 320) }));
 const YARD = [[-16, 18, -10, 3.6], [-4, 3.6, 3.6, 30], [-16, -10, 3.6, 10], [-20, -16, 4, 10]];
 for (const [x0, x1, z0, z1] of YARD) flat(x0, x1, z0, z1, dirtMat);
 M.surfAt = (x, z, y, b, s) => s || y > .1 || !YARD.some(r => inR(r, x, z)) && !inR([-14, 0, -20, -10], x, z) ? b : 'sand';

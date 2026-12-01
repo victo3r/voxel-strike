@@ -30,13 +30,13 @@ const glowMat = lam({ color: 0xffe2a4, emissive: 0xffb04a, emissiveIntensity: 1.
 const black = lam({ color: 0x1a1a1e }), white = lam({ color: 0xf2f2f4 }), orange = lam({ color: 0xf08a2a }), scarf = lam({ color: 0xc8322c });
 const coal = surf(lam({ map: tex(g => { noise(g, [42, 42, 48], 18); dots(g, 'rgba(120,124,136,.5)', 5); }) }), 'stone');
 const hay = surf(lam({ map: tex(g => { noise(g, [212, 178, 96], 26); dots(g, 'rgba(120,90,30,.45)', 14, 3, 1); }) }), 'grass');
-const needle = surf(lam({ map: tex(g => { noise(g, [42, 98, 66], 18); dots(g, 'rgba(16,44,28,.4)', 10, 2, 1); }) }), 'grass');
+const needle = surf(lam({ map: tex(leafPic([42, 98, 66], 18)) }), 'grass');
 const fur = lam({ color: 0x8c5c3a }), furD = lam({ color: 0x5e3c26 }), cream = lam({ color: 0xead9b8 }), antler = lam({ color: 0xd9c9a2 }), teddy = surf(lam({ map: tex(g => { noise(g, [176, 124, 76], 16); }) }), 'grass');
 const pathMat = kitDecal({ map: tex(g => { noise(g, [204, 210, 222], 8); g.fillStyle = 'rgba(120,128,146,.35)'; for (const [x, y, w] of [[1, 2, 5], [9, 4, 6], [3, 9, 6], [11, 12, 4], [0, 14, 3]]) g.fillRect(x, y, w, 2); }) });
 const floorMat = kitDecal({ map: planks([168, 130, 90], 12) }), stoneFloor = kitDecal({ map: stone.map }), strawFloor = kitDecal({ map: tex(g => { noise(g, [150, 122, 82], 16); dots(g, 'rgba(226,196,110,.6)', 16, 3, 1); }) });
 const ice = kitDecal({ color: 0xc4e2f2, emissive: 0x1a3442 });
 const beltTex = tex(g => { g.fillStyle = '#2e3138'; g.fillRect(0, 0, 16, 16); g.fillStyle = '#4a4f5a'; for (const x of [0, 8]) for (let y = 0; y < 16; y++) g.fillRect(x + (y < 8 ? y : 15 - y) % 8 >> 1, y, 2, 1); });
-const beltTop = lam({ map: beltTex });
+const beltTop = lam({ map: beltTex }); beltTex.userData.draw = null; // slid along each frame: stays one tile
 const glass = kitDecal({ color: 0x20303c, emissive: 0x0a1218 });
 const bulbMat = new THREE.MeshBasicMaterial(), BULBS = [0xff4a3a, 0xffd23a, 0x4ad86a, 0x4a9aff, 0xff7ae0];
 // wrapped presents and letter blocks: one picture a side

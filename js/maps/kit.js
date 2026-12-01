@@ -346,7 +346,7 @@ function winterMap(m) {
       if (x < s.minX || x > s.maxX || z < s.minZ || z > s.maxZ || s.round && Math.hypot(x - (s.minX + s.maxX) / 2, z - (s.minZ + s.maxZ) / 2) > s.round) continue;
       if (topAt(s, x, z) <= y + tol) continue; // under it, or its own
       const gap = (s.bot ?? 0) - y; if (gap < 1.2 && !rest) continue;
-      if (gap < 1.2 || low(s) && gap < 3.4 || indoor[ci(Math.floor(z + H)) * N + ci(Math.floor(x + H))]) return false; // standing on it or close over it, a low roof, or indoors
+      if (gap < 1.2 || low(s) && gap < 3.4 || s.shelter || indoor[ci(Math.floor(z + H)) * N + ci(Math.floor(x + H))]) return false; // standing on it or close over it, a low roof, a high one that's a shelter, or indoors
     }
     return true;
   };
@@ -459,6 +459,7 @@ function winterMap(m) {
   if (hasG) {
     const clear = [], kept = new Set(), tv = V();
     for (const [o, mt, b] of flats) { // paths and other narrow strips stay clear, and water; snow lies over yards, fields and lawns, and whatever is only a shadow or a glow
+      if (o.userData.clear) { clear.push({ b: [b.min.x, b.max.x, b.min.z, b.max.z], inside: o.userData.clear }); kept.add(o); continue; } // a path that knows its own outline
       const pl = o.geometry.type === 'PlaneGeometry' ? o.geometry.parameters : null; let w = b.max.x - b.min.x, d = b.max.z - b.min.z, inside = () => true;
       if (pl) { // by its own shape: a path laid at an angle isn't the square round it
         const inv = o.matrixWorld.clone().invert(), y = (b.min.y + b.max.y) / 2; o.matrixWorld.extractBasis(e1, e2, nn); w = pl.width * e1.length(); d = pl.height * e2.length();

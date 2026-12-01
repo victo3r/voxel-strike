@@ -169,18 +169,29 @@ function hitMarker(kind) {
       { transform: at(far), opacity: 0 }], { duration: dur });
   });
 }
-// kill notice under the crosshair: a streak gets its badge and name, the big ones animate and have their own sound
+// kill notice under the crosshair: a word for what did it (a streak's badge and name instead), the gun, who it was and what it paid, then what was special about it
 const STREAK_ICON = { 2: 'k2', 3: 'k3', 4: 'k4', 5: 'ace', 10: 'fury', 20: 'rampage', 50: 'violence' };
 const STREAK_SND = { 5: 'streak_ace', 10: 'streak_fury', 20: 'streak_rampage', 50: 'streak_violence' };
 let killNoteT;
-function killNotice(text, streak, head, ev = 0) {
-  const el = $('killNote'), st = STREAKS[streak], k = st && STREAK_ICON[streak];
-  el.innerHTML = (st ? `<div class="ki">${ico('s_' + k)}</div><div class="kn">${st[1]}</div>` : '') + `<div class="kt">${text}</div>` + (ev ? `<div class="kev">+${ev} EVENT</div>` : '');
-  el.className = ''; void el.offsetWidth; el.className = 'show' + (k ? ' k-' + k : '');
-  clearTimeout(killNoteT); killNoteT = setTimeout(() => el.className = el.className.replace('show', 'gone'), streak >= 10 && st ? 2600 : 1500);
+const killWord = (w = {}) => w.frost ? 'FROZEN' : w.shock || w.chain || w.stun ? 'ZAPPED' : w.melee ? w.knock ? 'SMASHED' : 'SLICED' : w.rocket || w.grenade ? 'BLOWN UP' : w.flame || w.burn ? 'BURNED' : w.cat === 'sniper' ? 'SNIPED' : 'ELIMINATED'; // one plain word for what did it
+function killNoteShow(html, cls, ms) {
+  const el = $('killNote'); el.innerHTML = html; el.className = ''; void el.offsetWidth; el.className = 'show ' + cls;
+  clearTimeout(killNoteT); killNoteT = setTimeout(() => el.className = el.className.replace('show', 'gone'), ms);
+}
+function killNotice({ pts, streak = 0, head = false, ev = 0, victim = null, tags = [] }) {
+  const st = STREAKS[streak], k = st && STREAK_ICON[streak], g = killGunNow();
+  const more = [st && head && 'HEADSHOT', ...tags, !st && streak > 5 && 'STREAK ' + streak].filter(Boolean).slice(0, 2).map(t => `<span>${t}</span>`).join('') + (ev ? `<span class="kev">+${ev} EVENT</span>` : '');
+  killNoteShow(`<div class="ki">${ico(k ? 's_' + k : head ? 'head' : 'skull')}<u></u></div><div class="kbody"><div class="kn">${st ? st[1] : head ? 'HEADSHOT' : killWord(BASE[g])}</div>` +
+    `<div class="kt">${BASE[g] ? `<img class="kg" src="${gunPic(g, gunSkin(g))}">` : ''}${victim ? nameTag(victim) : ''}<span class="kp">+${pts}</span></div>${more && `<div class="km">${more}</div>`}</div>`, k ? 'k-' + k : head ? 'k-head' : 'k-kill', streak >= 10 && st ? 2600 : more ? 1900 : 1500);
   const big = st && STREAK_SND[streak];
   if (big) { sfx(big, { v: 1.5 }); musicDuck(BUF[big]?.buf.duration ?? 1.5); } // over the music, which is loud by then
   else sfx(head || st ? 'killSpecial' : 'kill');
+}
+// an assist: its own small notice, or a line on your kill's if that's still up
+function assistNotice(victim) {
+  const el = $('killNote'), tag = `<span class="kas">+${ASSIST_PTS} ASSIST</span>`;
+  if (el.classList.contains('show') && !el.classList.contains('k-assist')) { const m = el.querySelector('.km') || el.querySelector('.kbody').appendChild(Object.assign(document.createElement('div'), { className: 'km' })); m.insertAdjacentHTML('beforeend', tag); return; }
+  killNoteShow(`<div class="ki">${ico('friends')}</div><div class="kbody"><div class="kn">ASSIST</div><div class="kt">${victim ? nameTag(victim) : ''}<span class="kp">+${ASSIST_PTS}</span></div></div>`, 'k-assist', 1300);
 }
 
 // health and armor bars, top left; the armor bar takes the colour of the armor you wear

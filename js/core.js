@@ -70,14 +70,14 @@ function pickRare(list) {
   for (const o of list) if ((r -= BOT_RAR[rarOf(o)]) < 0) return o;
   return list[list.length - 1];
 }
-function tex(draw, rx = 1, ry = 1) {
-  const c = document.createElement('canvas'); c.width = c.height = 16;
+function tex(draw, rx = 1, ry = 1, n = 16) { // n: pixels across, 16 to the metre
+  const c = document.createElement('canvas'); c.width = c.height = n;
   draw(c.getContext('2d'));
   const t = new THREE.CanvasTexture(c);
   t.magFilter = THREE.NearestFilter;               // crisp pixel-art up close
   t.minFilter = THREE.NearestMipmapLinearFilter;   // no shimmering far away
   t.anisotropy = Math.min(gfxQ().aniso, renderer.capabilities.getMaxAnisotropy()); // sharp at steep angles
-  allTex.push(t);
+  allTex.push(t); t.userData.draw = n === 16 ? draw : null; // kept for texVar
   t.colorSpace = THREE.SRGBColorSpace;
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry);
   return t;
@@ -159,12 +159,57 @@ function pxDisc(r, _n, px = pxFor(r), ry = r) {
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
   g.type = 'CircleGeometry'; g.parameters = { radius: r }; return g; // the winter look knows a flat thing by this
 }
-function noise(g, [r, gr, b], v) {
-  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
-    const k = (Math.random() - .5) * v;
-    g.fillStyle = `rgb(${r + k | 0},${gr + k | 0},${b + k | 0})`; g.fillRect(x, y, 1, 1);
-  }
+// smooth noise that wraps round a canvas, a value every c pixels
+function texLattice(W, H, c) {
+  const w = Math.max(1, Math.round(W / c)), h = Math.max(1, Math.round(H / c)), a = Float32Array.from({ length: w * h }, Math.random), at = (i, j) => a[(j % h) * w + i % w];
+  return (x, y) => { x *= w / W; y *= h / H; const i = Math.floor(x), j = Math.floor(y); let u = x - i, v = y - j; u *= u * (3 - 2 * u); v *= v * (3 - 2 * v); return (at(i, j) * (1 - u) + at(i + 1, j) * u) * (1 - v) + (at(i, j + 1) * (1 - u) + at(i + 1, j + 1) * u) * v; };
 }
+// a picture's base: speckle in five shades, leaning lighter and darker in faint patches that run on across the whole canvas (big: broad ones too, for a ground)
+function noise(g, [r, gr, b], v, n = 16, big = 0) {
+  const cv = g.canvas, T = g.getTransform(), ox = Math.round(T.e), oy = Math.round(T.f), L = cv.lat ??= [8, 4, 16].map(c => texLattice(cv.width, cv.height, c));
+  const id = g.createImageData(n, n), d = id.data;
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const X = ox + x, Y = oy + y, s = (L[0](X, Y) + L[1](X, Y) - 1) * 1.1 + (big && (L[2](X, Y) - .5) * big);
+    const k = (Math.max(0, Math.min(4, (.3 * s + .7 * (Math.random() - .5) + .5) * 5 | 0)) / 4 - .5) * v, o = (y * n + x) * 4;
+    d[o] = r + k; d[o + 1] = gr + k; d[o + 2] = b + k; d[o + 3] = 255;
+  }
+  g.putImageData(id, ox, oy);
+}
+// a 16 px picture drawn sixteen times, four by four, each with its own speckle and marks: for whatever is tiled by the world, so no two metres of it are alike
+function texVar(t) {
+  const u = t.userData; if (!u.draw || t.wrapS !== THREE.RepeatWrapping) return t;
+  if (!u.sheet) {
+    const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
+    for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) { g.save(); g.setTransform(1, 0, 0, 1, i * 16, j * 16); g.beginPath(); g.rect(0, 0, 16, 16); g.clip(); u.draw(g); g.restore(); }
+    const q = u.sheet = new THREE.CanvasTexture(c); q.magFilter = t.magFilter; q.minFilter = t.minFilter; q.anisotropy = t.anisotropy; q.colorSpace = t.colorSpace;
+    q.wrapS = q.wrapT = THREE.RepeatWrapping; q.repeat.copy(t.repeat).multiplyScalar(.25); allTex.push(q);
+  }
+  return u.sheet;
+}
+// a short ramp of shades, dark to light
+const shadesOf = ([r, g, b], v, n = 4, hue = [0, 0, 0]) => Array.from({ length: n }, (_, i) => { const t = i / (n - 1) - .5; return [r + t * (v + hue[0]), g + t * (v + hue[1]), b + t * (v + hue[2])].map(c => Math.max(0, Math.min(255, c | 0))); });
+const pxDab = (g, c, x, y, w = 1, h = 1) => { const n = g.canvas.width; g.fillStyle = `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`; for (const ox of [0, -n]) for (const oy of [0, -n]) g.fillRect(x + ox, y + oy, w, h); }; // wraps round the edges
+// the ground, 64 px to four metres: grass with blades, earth with stones, sand with ripples
+const GROUND = {
+  grass(g, c, v = 22) {
+    v *= 1.3; noise(g, c, v, 64, .5); const R = () => Math.random() * 64 | 0, dk = c.map(q => (q - v / 2) * .78), lt = [c[0] + v / 2 + 26, c[1] + v / 2 + 20, c[2] + v / 2 + 6];
+    for (let i = 0; i < 24; i++) pxDab(g, dk, R(), R(), 1, 2);
+    for (let i = 0; i < 19; i++) pxDab(g, lt, R(), R(), 1, 2);
+  },
+  dirt(g, c, v = 22) {
+    v *= 1.3; noise(g, c, v, 64, .5); const R = () => Math.random() * 64 | 0, dk = c.map(q => (q - v / 2) * .74), st = [c[0] + 30, c[1] + 34, c[2] + 38];
+    for (let i = 0; i < 19; i++) pxDab(g, dk, R(), R(), 2, 1);
+    for (let i = 0; i < 10; i++) pxDab(g, dk, R(), R());
+    for (let i = 0; i < 7; i++) pxDab(g, st, R(), R(), i % 3 ? 1 : 2, 1);
+  },
+  sand(g, c, v = 14) {
+    v *= 1.15; noise(g, c, v, 64, .5); const R = () => Math.random() * 64 | 0, dk = c.map(q => (q - v / 2) * .88), lt = c.map(q => q + v / 2 + 12);
+    for (let i = 0; i < 10; i++) pxDab(g, lt, R(), R(), 3 + Math.random() * 3 | 0, 1);
+    for (let i = 0; i < 7; i++) pxDab(g, dk, R(), R());
+    for (let i = 0; i < 4; i++) pxDab(g, lt, R(), R());
+  },
+};
+const groundTex = (kind, c, m, v, more) => tex(g => { GROUND[kind](g, c, v); more?.(g); }, m / 4, m / 4, 64); // m: how many metres it's laid across; a tile is four of them
 // glsl value noise: h2 a hash, vn smooth between them
 const NOISE_GL = `float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f *= f * (3. - 2. * f); return mix(mix(h2(i), h2(i + vec2(1., 0.)), f.x), mix(h2(i + vec2(0., 1.)), h2(i + 1.), f.x), f.y); }`;
@@ -258,17 +303,17 @@ const skyBand = (R, a = 1, fs = BAND_FS, u = {}) => skyBack(new THREE.Mesh(new T
 const lam = o => new THREE.MeshLambertMaterial(o);
 const box = (w, h, d, m) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
 const stoneMat = (rx, ry) => lam({ map: tex(g => { noise(g, [125, 125, 125], 40); g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(0, 7, 16, 1); g.fillRect(0, 15, 16, 1); g.fillRect(7, 0, 1, 7); g.fillRect(15, 8, 1, 7); }, rx, ry) });
-const crateMat = ry => lam({ map: tex(g => { noise(g, [150, 105, 55], 30); g.fillStyle = '#5a3a1a'; g.fillRect(0, 0, 16, 1); g.fillRect(0, 15, 16, 1); g.fillRect(0, 0, 1, 16); g.fillRect(15, 0, 1, 16); for (let i = 1; i < 15; i++) { g.fillRect(i, i, 1, 1); g.fillRect(15 - i, i, 1, 1); } }, 1, ry) });
-const skinTex = tex(g => noise(g, [90, 150, 80], 25));
-const faceTex = tex(g => { noise(g, [90, 150, 80], 25); g.fillStyle = '#111'; g.fillRect(3, 6, 3, 3); g.fillRect(10, 6, 3, 3); g.fillStyle = '#d22'; g.fillRect(4, 7, 1, 1); g.fillRect(11, 7, 1, 1); g.fillStyle = '#2a3a20'; g.fillRect(5, 11, 6, 2); });
-const shirtTex = tex(g => noise(g, [40, 140, 160], 30));
-const pantsTex = tex(g => noise(g, [50, 50, 130], 25));
-const runShirtTex = tex(g => noise(g, [200, 75, 40], 30));
-const bruteShirtTex = tex(g => noise(g, [70, 45, 85], 25));
-const boomShirtTex = tex(g => noise(g, [185, 200, 55], 30));
-const bossShirtTex = tex(g => noise(g, [110, 20, 20], 25));
-const spitShirtTex = tex(g => noise(g, [120, 60, 150], 28));
-const hiveShirtTex = tex(g => noise(g, [60, 20, 90], 25));
+const crateMat = () => { // boards in a frame with a cross of braces; fit: one picture to a face, never tiled across the world
+  const m = lam({ map: tex(g => {
+    const W = shadesOf([158, 112, 60], 34, 4), F = [104, 68, 34], D = [70, 44, 20], H = [132, 90, 46];
+    for (let x = 0; x < 16; x++) { const b = (x - 2) >> 2, s = W[1 + (b * 7 + 3) % 3]; for (let y = 0; y < 16; y++) pxDab(g, Math.random() < .12 ? W[0] : s, x, y); if ((x - 2) % 4 === 0) pxDab(g, W[0], x, 0, 1, 16); } // three boards, a dark line between
+    for (let i = 2; i < 14; i++) { pxDab(g, D, i, i + 1); pxDab(g, D, i, 16 - i); } for (let i = 2; i < 14; i++) { pxDab(g, F, i, i); pxDab(g, F, i, 15 - i); } // the braces, a shadow under each
+    pxDab(g, F, 0, 0, 16, 2); pxDab(g, F, 0, 14, 16, 2); pxDab(g, F, 0, 0, 2, 16); pxDab(g, F, 14, 0, 2, 16);
+    pxDab(g, H, 1, 1, 14, 1); pxDab(g, H, 1, 1, 1, 14); pxDab(g, D, 0, 15, 16, 1); pxDab(g, D, 15, 0, 1, 16); pxDab(g, D, 2, 2, 12, 1); pxDab(g, D, 2, 2, 1, 12); // lit from the top left, the frame's shadow on the boards
+    for (const [x, y] of [[1, 1], [14, 1], [1, 14], [14, 14]]) pxDab(g, [214, 206, 190], x, y); // nails
+  }) });
+  m.userData.fit = true; return m;
+};
 
 // coin icon for any HTML text
 const COIN = '<i class="coin"></i>'; // drawn in icons.js

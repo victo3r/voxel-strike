@@ -20,7 +20,7 @@ const wood = surf(lam({ map: tex(g => { noise(g, [96, 70, 44], 16); g.fillStyle 
 const iron = surf(lam({ color: 0x24272c }), 'metal'), bronze = surf(lam({ color: 0x8a6a32, emissive: 0x1a1206 }), 'metal');
 const dirtMat = lam({ map: tex(g => noise(g, [66, 52, 38], 22)) });
 const decal = o => lam({ ...o, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-const pathMat = decal({ map: tex(g => { noise(g, [84, 70, 52], 22); g.fillStyle = 'rgba(0,0,0,.18)'; for (let i = 0; i < 6; i++) g.fillRect(Math.random() * 16 | 0, Math.random() * 16 | 0, 2, 1); }) });
+const pathMat = decal({ map: groundTex('dirt', [84, 70, 52], 1, 20) });
 const holeMat = decal({ color: 0x0c0a08 }), moundMat = lam({ map: tex(g => { noise(g, [58, 70, 44], 24); g.fillStyle = 'rgba(70,52,36,.6)'; for (let i = 0; i < 10; i++) g.fillRect(Math.random() * 16 | 0, Math.random() * 16 | 0, 2, 2); }) });
 const glowTex = (() => {
   const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
@@ -36,7 +36,7 @@ const slab = (x0, x1, z0, z1, bot, top, m, cover = true) => addSlab((x0 + x1) / 
 {
   const G = 140, S = new THREE.Shape([[-G, -G], [G, -G], [G, G], [-G, G]].map(([x, y]) => new THREE.Vector2(x, y)));
   for (const [x0, x1, z0, z1] of [WT, ST]) S.holes.push(new THREE.Path([[x0, -z0], [x1, -z0], [x1, -z1], [x0, -z1]].map(([x, y]) => new THREE.Vector2(x, y))));
-  const g = new THREE.Mesh(new THREE.ShapeGeometry(S), lam({ map: tex(g => { noise(g, [44, 64, 38], 22); g.fillStyle = 'rgba(20,30,14,.35)'; for (let i = 0; i < 10; i++) g.fillRect(Math.random() * 16 | 0, Math.random() * 16 | 0, 1, 2); }) }));
+  const g = new THREE.Mesh(new THREE.ShapeGeometry(S), lam({ map: groundTex('grass', [44, 64, 38], 1, 18) }));
   g.rotation.x = -Math.PI / 2; add(g); building.ground = g;
 }
 M.floor = (x, z) => inR(CRYPT, x, z) || inR(WT, x, z) || inR(ST, x, z) ? CF : 0;

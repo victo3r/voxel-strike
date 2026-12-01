@@ -145,8 +145,8 @@ function cellMesh(quads, mats) {
   const mesh = new THREE.Mesh(geo, mats); add(mesh); return mesh;
 }
 const occ = (x, z, h) => { let n = 0; for (const [a, b] of [[-1, -1], [0, -1], [-1, 0], [0, 0]]) { const i = x + O + a, j = z + O + b; if (inGrid(i, j) && land(at(i, j)) && H[at(i, j)] > h + .01) n++; } return 1 - .14 * n; };
-const topQuad = (m, x0, z0, y, h = y) => [m, [[x0, y, z0, 0, 1, occ(x0, z0, h)], [x0 + 1, y, z0, 1, 1, occ(x0 + 1, z0, h)], [x0 + 1, y, z0 + 1, 1, 0, occ(x0 + 1, z0 + 1, h)], [x0, y, z0 + 1, 0, 0, occ(x0, z0 + 1, h)]], [0, 1, 0]];
-const lawn = tex(g => { noise(g, [104, 176, 76], 20); for (let i = 0; i < 6; i++) { g.fillStyle = ['rgba(55,105,35,.5)', 'rgba(185,225,125,.5)'][i % 2]; g.fillRect(Math.random() * 16 | 0, Math.random() * 16 | 0, 1, 2); } });
+const topQuad = (m, x0, z0, y, h = y) => [m, [[x0, y, z0, x0, -z0, occ(x0, z0, h)], [x0 + 1, y, z0, x0 + 1, -z0, occ(x0 + 1, z0, h)], [x0 + 1, y, z0 + 1, x0 + 1, -z0 - 1, occ(x0 + 1, z0 + 1, h)], [x0, y, z0 + 1, x0, -z0 - 1, occ(x0, z0 + 1, h)]], [0, 1, 0]];
+const lawn = groundTex('grass', [104, 176, 76], 1, 20);
 const lipOf = (r, gr, b) => tex(g => { // earth with a ragged band of what's on top
   noise(g, [128, 96, 64], 22); g.fillStyle = 'rgba(70,45,25,.4)'; for (let i = 0; i < 6; i++) g.fillRect(Math.random() * 16 | 0, 4 + Math.random() * 12 | 0, 2, 1);
   for (let x = 0; x < 16; x++) { const d = 2 + (Math.random() * 3 | 0); for (let y = 0; y < d; y++) { g.fillStyle = `rgb(${r + (x * 7 + y * 5) % 20},${gr + (x * 3) % 20},${b})`; g.fillRect(x, y, 1, 1); } }
@@ -156,19 +156,19 @@ const dirtTex = tex(g => { noise(g, [122, 92, 62], 22); g.fillStyle = 'rgba(70,4
 const rockTex = tex(g => { noise(g, [118, 116, 124], 18); g.fillStyle = 'rgba(40,40,52,.35)'; for (let i = 0; i < 8; i++) g.fillRect(Math.random() * 16 | 0, Math.random() * 16 | 0, 3, 1); g.fillStyle = 'rgba(200,200,215,.25)'; for (let i = 0; i < 5; i++) g.fillRect(Math.random() * 16 | 0, Math.random() * 16 | 0, 1, 1); });
 const sandTex = tex(g => { noise(g, [176, 138, 96], 16); g.fillStyle = 'rgba(120,80,50,.4)'; for (let y = 2; y < 16; y += 5) g.fillRect(0, y, 16, 1); });
 const deepTex = tex(g => { noise(g, [74, 72, 88], 16); g.fillStyle = 'rgba(25,25,40,.4)'; for (let i = 0; i < 8; i++) g.fillRect(Math.random() * 16 | 0, Math.random() * 16 | 0, 2, 1); });
-const pathTex = tex(g => { noise(g, [150, 128, 96], 20); g.fillStyle = 'rgba(95,80,60,.5)'; for (let i = 0; i < 9; i++) g.fillRect(Math.random() * 16 | 0, Math.random() * 16 | 0, 2, 2); });
+const pathTex = groundTex('dirt', [150, 128, 96], 1, 20);
 const stoneTex = tex(g => { noise(g, [170, 168, 160], 12); g.fillStyle = 'rgba(70,70,70,.45)'; g.fillRect(0, 0, 16, 1); g.fillRect(0, 8, 16, 1); g.fillRect(0, 0, 1, 8); g.fillRect(8, 8, 1, 8); });
 const stone = surf(lam({ map: stoneTex }), 'stone'), rock = surf(lam({ map: rockTex }), 'stone');
 // island tops, cliffs and banded undersides, in chunks so shots only check nearby ones
 {
-  const vc = map => lam({ map, vertexColors: true });
+  const vc = map => lam({ map: texVar(map), vertexColors: true });
   const mats = [vc(lawn), vc(lipTex), vc(dirtTex), vc(rockTex), vc(tex(g => noise(g, [120, 140, 150], 12))), vc(pathTex), vc(sandTex), vc(deepTex), vc(pathLip)];
   const CH = 20;
   const wall = (quads, m, x0, z0, a, b, y0, y1, k = 1) => { // one side of a cell from y0 to y1, facing (a, b)
     if (y1 - y0 < .01) return;
     const lip = m === 1 || m === 8, ex = a > 0 ? x0 + 1 : x0, ez = b > 0 ? z0 + 1 : z0, v0 = lip ? 1 - (y1 - y0) : y0, v1 = lip ? 1 : y1;
-    quads.push([m, a ? [[ex, y0, z0, 0, v0, .75 * k], [ex, y0, z0 + 1, 1, v0, .75 * k], [ex, y1, z0 + 1, 1, v1, k], [ex, y1, z0, 0, v1, k]]
-      : [[x0, y0, ez, 0, v0, .75 * k], [x0 + 1, y0, ez, 1, v0, .75 * k], [x0 + 1, y1, ez, 1, v1, k], [x0, y1, ez, 0, v1, k]], [a, 0, b]]);
+    quads.push([m, a ? [[ex, y0, z0, z0, v0, .75 * k], [ex, y0, z0 + 1, z0 + 1, v0, .75 * k], [ex, y1, z0 + 1, z0 + 1, v1, k], [ex, y1, z0, z0, v1, k]]
+      : [[x0, y0, ez, x0, v0, .75 * k], [x0 + 1, y0, ez, x0 + 1, v0, .75 * k], [x0 + 1, y1, ez, x0 + 1, v1, k], [x0, y1, ez, x0, v1, k]], [a, 0, b]]);
   };
   // rock layers under an island: dirt, sandstone, grey rock, a thin sandstone stripe, dark rock
   const BANDS = [[-2.5, 2], [-5, 6], [-10, 3], [-11.5, 6], [-17, 3], [-99, 7]];
@@ -280,43 +280,66 @@ const bridgeSlabs = [];
     }
   }
 }
-// water: the ponds, the streams and the waterfalls
-const waters = [];
+// water: the ponds, the streams and the waterfalls, all in the same blues. It quickens toward the edge and again as it falls:
+// each picture slides at one steady speed and is laid closer along the way where the water is slow, wider where it's fast
+const drops = [], U_POND = .45, U_LIP = 1.3, U_FALL = 6.4; // metres a second: lying in the pond, going over the lip, fallen a couple of metres
+let dropMesh = null, stillTex = null, fallTex = null;
 {
-  const wt = tex(g => { noise(g, [96, 180, 230], 14); g.fillStyle = 'rgba(255,255,255,.45)'; for (let i = 0; i < 5; i++) g.fillRect(Math.random() * 16 | 0, Math.random() * 16 | 0, 3, 1); }, 1, 1);
-  wt.wrapS = wt.wrapT = THREE.RepeatWrapping;
-  const wm = new THREE.MeshLambertMaterial({ map: wt, transparent: true, opacity: .78, depthWrite: false });
+  const BLUE = [92, 174, 226], PALE = [176, 222, 246], FOAM = [238, 248, 255], P = 1 / 16, R = () => Math.random() * 64 | 0;
+  stillTex = tex(g => { noise(g, BLUE, 22, 64); for (let i = 0; i < 48; i++) pxDab(g, i % 6 ? PALE : FOAM, R(), R()); }, .25, 1, 64); // lying still: plain speckle and a few flecks
+  fallTex = tex(g => { // falling: the same blues pulled into streaks, each column starting where it likes, foam running down them
+    const sh = shadesOf(BLUE, 26, 4);
+    for (let x = 0; x < 64; x++) { let k = 1 + (Math.random() * 2 | 0); for (let y = R(), left = 64; left > 0;) { const n = Math.min(left, 5 + Math.random() * 16 | 0); pxDab(g, sh[k], x, y, 1, n); y = (y + n) % 64; left -= n; k = Math.max(0, Math.min(3, k + (Math.random() < .5 ? -1 : 1))); } }
+    for (let i = 0; i < 40; i++) pxDab(g, i % 3 ? PALE : FOAM, R(), R(), 1, 4 + Math.random() * 9 | 0);
+  }, .25, 1, 64);
+  const table = (len, rate) => { const T = [0]; for (let i = 1; i <= len * 64; i++) T[i] = T[i - 1] + rate((i - .5) / 64) / 256; return d => { const k = Math.max(0, Math.min(T.length - 1.001, d * 64)), i = k | 0; return T[i] + (T[i + 1] - T[i]) * (k - i); }; }; // how many tiles of its picture have gone by, d metres along
+  const fallT = table(2.5, h => U_FALL / Math.min(U_FALL, Math.sqrt(U_LIP * U_LIP + 19.6 * h))), vFall = h => h < 0 ? h * U_FALL / U_LIP / 4 : h > 2.5 ? fallT(2.5) + (h - 2.5) / 4 : fallT(h); // h: metres fallen (under 0: still coming to the lip)
+  const wm = new THREE.MeshBasicMaterial({ map: stillTex }), fm = new THREE.MeshBasicMaterial({ map: fallTex }); // both their pictures' own colours, whatever the light: a pond and its fall are one blue
+  const foam = new THREE.MeshBasicMaterial({ color: 0xf2fbff });
+  const mist = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .4, depthWrite: false });
   const quads = [];
-  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-    const c = at(i, j); if (kind[c] !== WATER) continue;
-    const x0 = i - O, z0 = j - O, y = LIFT[isle[c]] + W_Y;
-    quads.push([0, [[x0, y, z0, x0, -z0], [x0 + 1, y, z0, x0 + 1, -z0], [x0 + 1, y, z0 + 1, x0 + 1, -z0 - 1], [x0, y, z0 + 1, x0, -z0 - 1]], [0, 1, 0]]);
-  }
-  const surface = cellMesh(quads, [wm]); surface.renderOrder = 1;
-  waters.push(wm);
-  const ft = tex(g => { noise(g, [150, 210, 245], 18); g.fillStyle = 'rgba(255,255,255,.7)'; for (let x = 0; x < 16; x += 3) g.fillRect(x + (Math.random() * 2 | 0), Math.random() * 16 | 0, 1, 5); }, 1, 1);
-  ft.wrapS = ft.wrapT = THREE.RepeatWrapping;
-  const fm = new THREE.MeshLambertMaterial({ map: ft, transparent: true, opacity: .85, depthWrite: false, side: THREE.DoubleSide, emissive: 0x2a4a5a });
-  M.fall = fm;
-  const mist = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .55, depthWrite: false });
-  for (const f of FALLS) {
-    // one sheet: bends over the edge, then straight down
-    const y0 = LIFT[f.k] + W_Y, bottom = -48, R = .45, pts = [];
-    for (let a = 0; a <= 6; a++) { const t = a / 6 * Math.PI / 2; pts.push([f.edge + f.dir * R * Math.sin(t), y0 - R * (1 - Math.cos(t))]); }
-    pts.push([f.edge + f.dir * R, bottom]);
-    const pos = [], uv = [], ind = [];
-    let v = 0;
-    pts.forEach(([z, y], k) => {
-      if (k) v += Math.hypot(z - pts[k - 1][0], y - pts[k - 1][1]) / 3.3;
-      pos.push(f.x0, y, z, f.x1, y, z); uv.push(0, v, (f.x1 - f.x0) / 2.4, v);
-      if (k) { const b = k * 2; ind.push(b - 2, b - 1, b + 1, b - 2, b + 1, b); }
-    });
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-    geo.setIndex(ind); geo.computeVertexNormals();
-    const sheet = new THREE.Mesh(geo, fm); sheet.renderOrder = 2; add(sheet);
-    for (let k = 0; k < 6; k++) { const s = 2 + rnd() * 3, mm = box(s, s * .7, s, mist); mm.position.set((f.x0 + f.x1) / 2 + (rnd() - .5) * 4, bottom + 4 + rnd() * 3, f.edge + f.dir * (1 + rnd() * 2)); add(mm); }
-  }
+  FALLS.forEach((f, fi) => {
+    // the pond and its stream: still in the pond, quickening down the stream to the edge
+    const pz = f.pond[1], rim = f.pond[2], end = (f.edge - pz) * f.dir, stillT = table(end, d => d <= rim ? 1 : U_POND / (U_POND + (U_LIP - U_POND) * ((d - rim) / (end - rim)) ** 2)), vStill = d => d < 0 ? d / 4 : stillT(d);
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+      const c = at(i, j); if (kind[c] !== WATER || isle[c] !== f.k) continue;
+      const x0 = i - O, y = LIFT[isle[c]] + W_Y;
+      for (let k = 0; k < 4; k++) { const z0 = j - O + k / 4, z1 = z0 + .25, v0 = vStill((z0 - pz) * f.dir), v1 = vStill((z1 - pz) * f.dir); quads.push([0, [[x0, y, z0, x0, v0], [x0 + 1, y, z0, x0 + 1, v0], [x0 + 1, y, z1, x0 + 1, v1], [x0, y, z1, x0, v1]], [0, 1, 0]]); }
+    }
+    // the fall: eight strands side by side, each with its own reach, thickness and length, thinning to a trickle at the end
+    const y0 = LIFT[f.k] + W_Y, froth = [], q = v => Math.round(v * 16) / 16, pos = [], nor = [], uv = [], ind = [];
+    const face = (pts, n) => { const b = pos.length / 3; for (const [x, y, z, u, v] of pts) { pos.push(x, y, z); nor.push(...n); uv.push(u, v); } ind.push(b, b + 1, b + 2, b, b + 2, b + 3); };
+    const strand = (x0, x1, ya, yb, za, zb, zf) => { // a box of it from ya up to yb, cut every quarter metre while it's still gathering speed; zf: the front it falls from
+      const lo = Math.min(za, zb), hi = Math.max(za, zb), vy = y => vFall(y0 - y), vz = z => yb < y0 ? vy(yb) : vFall(-Math.abs(zf - z)), cuts = [yb];
+      for (let h = Math.floor((y0 - yb) * 4) / 4 + .25; h < Math.min(y0 - ya, 2.5); h += .25) cuts.push(y0 - h);
+      cuts.push(ya);
+      for (let i = 0; i < cuts.length - 1; i++) {
+        const B = cuts[i], A = cuts[i + 1], vA = vy(A), vB = vy(B);
+        face([[x0, A, hi, x0, vA], [x1, A, hi, x1, vA], [x1, B, hi, x1, vB], [x0, B, hi, x0, vB]], [0, 0, 1]); face([[x1, A, lo, x1, vA], [x0, A, lo, x0, vA], [x0, B, lo, x0, vB], [x1, B, lo, x1, vB]], [0, 0, -1]);
+        face([[x1, A, hi, hi, vA], [x1, A, lo, lo, vA], [x1, B, lo, lo, vB], [x1, B, hi, hi, vB]], [1, 0, 0]); face([[x0, A, lo, lo, vA], [x0, A, hi, hi, vA], [x0, B, hi, hi, vB], [x0, B, lo, lo, vB]], [-1, 0, 0]);
+      }
+      face([[x0, yb, hi, x0, vz(hi)], [x1, yb, hi, x1, vz(hi)], [x1, yb, lo, x1, vz(lo)], [x0, yb, lo, x0, vz(lo)]], [0, 1, 0]); face([[x0, ya, lo, x0, vy(ya)], [x1, ya, lo, x1, vy(ya)], [x1, ya, hi, x1, vy(ya)], [x0, ya, hi, x0, vy(ya)]], [0, -1, 0]);
+    };
+    const part = (L, x0, x1, ya, yb, za, zb) => L.push([x1 - x0, yb - ya, Math.abs(zb - za), (x0 + x1) / 2, (ya + yb) / 2, (za + zb) / 2, 0]);
+    for (let i = 0; i < 8; i++) {
+      const r = k => hash(i, fi, k), side = i === 0 || i === 7, x0 = f.x0 + i * .25, x1 = x0 + .25; // as wide as the stream, bank to bank
+      const out = (3 + (r(41) * 4 | 0)) * P, th = Math.min(out, (2 + (r(42) * 3 | 0)) * P), len = q(r(46) < .25 && !side ? 3 + r(43) * 4 : [4, 8, 12, 15, 15, 12, 8, 4][i] + r(43) * 5), z1 = f.edge + f.dir * out, zb = z1 - f.dir * th;
+      if (out > th) strand(x0, x1, y0 - 3 * P, y0, f.edge, zb, z1); // over the lip
+      strand(x0, x1, y0 - len, y0, zb, z1, z1); // and down
+      const tw = P, tl = q(1.5 + r(44) * 4), gap = q(.5 + r(47)), bit = q(.6 + r(48) * 1.8); strand(x0 + tw, x1 - tw, y0 - len - tl, y0 - len, z1 - f.dir * 2 * P, z1, z1); strand(x0 + tw, x1 - tw, y0 - len - tl - gap - bit, y0 - len - tl - gap, z1 - f.dir * 2 * P, z1, z1);
+      if (r(45) < .6) part(froth, x0, x1, y0 - P, y0 + P, z1 - f.dir * P, z1 + f.dir * P); // foam where it breaks
+    }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(ind);
+    add(live(new THREE.Mesh(geo, fm))); live(boxesMesh(froth, foam));
+    for (let i = 0; i < 64; i++) { // foam tumbling down its face from the lip, and what it breaks into, falling on and dwindling
+      const r = k => hash(i, fi, k + 60);
+      const top = i < 22; drops.push({ x: q(f.x0 + .12 + r(1) * 1.76), z: f.edge + f.dir * (top ? 7 : 2 + (r(2) * 4 | 0)) * P, y: top ? y0 - r(3) * .5 : y0 - 6 - r(3) * 9, D: top ? 10 + r(4) * 8 : 14 + r(4) * 12, v: 4.5 + r(5) * 3, ph: r(6) * 30, w: (2 + (r(7) * 2 | 0)) * P, h: top ? .15 + r(8) * .3 : .3 + r(8) * .7, c: top ? [0xcdeeff, 0xf2fbff][r(9) * 2 | 0] : [0x5cb0e4, 0x8fd0f2, 0x8fd0f2, 0xcdeeff, 0xf2fbff][r(9) * 5 | 0] });
+    }
+    for (let k = 0; k < 6; k++) { const s = 1 + rnd() * 1.5, mm = box(s, s * .7, s, mist); mm.position.set((f.x0 + f.x1) / 2 + (rnd() - .5) * 3, y0 - 24 - rnd() * 8, f.edge + f.dir * (.4 + rnd())); add(mm); } // and the spray it ends in
+  });
+  cellMesh(quads, [wm]).renderOrder = 1;
+  dropMesh = live(new THREE.InstancedMesh(unit, new THREE.MeshBasicMaterial(), drops.length)); dropMesh.frustumCulled = false;
+  drops.forEach((d, i) => dropMesh.setColorAt(i, tint.setHex(d.c))); add(dropMesh);
 }
 // things standing on the ground
 const gy = (x, z) => hAt(x, z);
@@ -474,7 +497,8 @@ M.surfAt = (x, z, y, base, s) => s ? base : 'grass';
 M.debug = { kind, H, isle, N, O, bridgeSlabs, hard };
 M.tick = () => {
   const t = performance.now() / 1000;
-  for (const w of waters) w.map.offset.set(t * .05, t * .02);
-  M.fall.map.offset.set(0, -t * 1.6);
+  stillTex.offset.y = -(t * U_POND / 4) % 1; fallTex.offset.y = -(t * U_FALL / 4) % 1;
+  drops.forEach((d, i) => { const k = (t * d.v + d.ph) % d.D / d.D, s = 1 - k * k; dummy.rotation.set(0, 0, 0); dummy.position.set(d.x, d.y - d.D * (k * .15 + k * k * .85), d.z); dummy.scale.set(d.w * s, d.h * s, d.w * s); dummy.updateMatrix(); dropMesh.setMatrixAt(i, dummy.matrix); }); // slow off the lip like the water, then quicker
+  dropMesh.instanceMatrix.needsUpdate = true;
 };
 });

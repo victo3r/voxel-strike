@@ -30,7 +30,7 @@ const BASE = [
   { id: 'grenade', rar: 'epic', hold: 'rifle', name: 'Grenade Bouncer', cat: 'premium', unlock: 12, price: 350, mob: 60, grenade: true, dmg: 90, rate: .75, mag: 4, reload: 2.4, pellets: 1, spread: 0, auto: false, color: 0x3f7a3a, len: .7 },
   { id: 'aerial', rar: 'epic', hold: 'rifle', name: 'Aerial Blast', cat: 'premium', unlock: 15, price: 435, mob: 60, rocket: true, gust: true, launch: 1.1, dmg: 95, rate: 1, mag: 6, reload: 2.2, pellets: 1, spread: 0, auto: false, color: 0x8fd0f5, len: .8 },
   { id: 'rubypierce', rar: 'legend', hold: 'pistol', name: 'Ruby Pierce', cat: 'backup', unlock: 22, price: 835, mob: 60, zoom: 4, reticle: '255,70,90', lance: 0xff2e48, pierce: true, wallBreak: true, dmg: 115, rate: 1 / .9, mag: 6, reload: 1.6, pellets: 1, spread: 0, auto: false, color: 0xb3162e, len: .5 },
-  { id: 'paragon', rar: 'legend', hold: 'rifle', name: 'Paragon', cat: 'sniper', unlock: 20, price: 760, mob: 55, zoom: 8, scope: true, lance: 0x3d9bff, pierce: true, wallBreak: true, dmg: 125, rate: 1 / .7, mag: 5, reload: 2.2, pellets: 1, spread: 0, auto: false, color: 0x2a5bd8, len: .95 },
+  { id: 'paragon', rar: 'legend', hold: 'rifle', name: 'Paragon', cat: 'sniper', unlock: 20, price: 760, mob: 55, zoom: 6, scope: true, lance: 0x3d9bff, pierce: true, wallBreak: true, dmg: 125, rate: 1 / .7, mag: 5, reload: 2.2, pellets: 1, spread: 0, auto: false, color: 0x2a5bd8, len: .95 },
   // the wand set
   { id: 'windwand', rar: 'epic', hold: 'melee', name: 'Wind Wand', cat: 'backup', unlock: 18, price: 520, mob: 70, wand: 'wind', knock: .7, dmg: 45, rate: 1 / 3, mag: 9, reload: 1.5, pellets: 1, spread: 0, auto: false, color: 0xd8f2ff, len: .5 },
   { id: 'stunwand', rar: 'epic', hold: 'melee', name: 'Stun Wand', cat: 'melee', unlock: 19, price: 550, inf: true, melee: true, wand: 'stun', swing: 'zapSwing', hit: 'zapHit', knock: .8, stun: .7, mob: 80, dmg: 50, rate: .65, range: 4.5, mag: 1, reload: 0, pellets: 1, spread: 0, auto: true, color: 0xffd23a, len: .5 },
@@ -74,7 +74,7 @@ const BASE = [
   { id: 'firefly', rar: 'rare', hold: 'pistol', name: 'Firefly', cat: 'backup', unlock: 9, price: 225, mob: 72, dmg: 8, rate: .07, mag: 24, reload: 1.3, pellets: 1, spread: .014, auto: true, color: 0x2a2622, len: .35 },
   { id: 'longbow', rar: 'epic', hold: 'bow', name: 'Longbow', cat: 'sniper', unlock: 13, price: 375, mob: 62, zoom: 2, quiet: true, bow: true, bolt: 'arrow', charge: .9, spare: 15, headMul: 2.2, dmg: 110, rate: .3, mag: 1, reload: .5, pellets: 1, spread: 0, auto: false, color: 0x8a5a2e, len: .5 },
   { id: 'rhino', rar: 'epic', hold: 'rifle', name: 'Rhino', cat: 'primary', unlock: 19, price: 550, mob: 57, zoom: 3, reticle: '255,150,70', dmg: 33, rate: .21, mag: 20, reload: 1.9, pellets: 1, spread: .003, auto: true, color: 0x7a7d84, len: .6 },
-  { id: 'boomerang', rar: 'legend', hold: 'melee', name: 'Boomerang', cat: 'special', unlock: 26, price: 990, inf: true, mob: 66, boomer: true, dmg: 90, rate: .35, mag: 1, reload: .5, pellets: 1, spread: 0, auto: false, color: 0xc8742e, len: .4 },
+  { id: 'boomerang', rar: 'epic', hold: 'melee', name: 'Boomerang', cat: 'special', unlock: 26, price: 755, inf: true, mob: 66, boomer: true, dmg: 90, rate: .35, mag: 1, reload: .5, pellets: 1, spread: 0, auto: false, color: 0xc8742e, len: .4 },
   { id: 'juggernaut', rar: 'legend', hold: 'heavy', name: 'Juggernaut', cat: 'primary', unlock: 34, price: 1290, mob: 50, windup: 1.2, dmg: 10, rate: .045, mag: 150, reload: 3.2, pellets: 1, spread: .018, auto: true, color: 0x4a4e55, len: .8 },
   { id: 'scythe', rar: 'legend', hold: 'pole', name: "Reaper's Scythe", cat: 'melee', unlock: 39, price: 1480, inf: true, melee: true, tilt: 1.1, sweep: 4, swings: 2, swingT: .5, swing: 'scytheSwing', mob: 80, dmg: 70, rate: .75, range: 3.6, mag: 1, reload: 0, pellets: 1, spread: 0, auto: true, color: 0x3a3440, len: .4 },
   { id: 'meteor', rar: 'mythic', hold: 'shoulder', name: 'Meteor Caller', cat: 'premium', unlock: 47, price: 2350, mob: 55, rocket: true, meteor: true, dmg: 160, rate: 1.4, mag: 2, reload: 2.8, pellets: 1, spread: 0, auto: false, color: 0x2c3a66, len: .8 },
@@ -377,6 +377,12 @@ function spinTurn(s, v, dt) {
   const c = s.userData.core; if (c) { const u = c.userData, e = Math.min(1, Math.max(0, (fxClock - u.at) / (u.fx.t + u.fx.back))); s.rotation.y += 14 * e * e * dt; return; } // the Quasar's disc: a shot spends it, then it spins back up as it charges
   if (s.userData.flat) { s.rotation.y += v * dt; return; }
   if (s.userData.sway !== undefined) { s.userData.sway += v * dt; s.rotation.z = Math.sin(s.userData.sway) * .12; s.position.y = s.userData.hover + Math.sin(performance.now() * .003) * .012; return; } // the Moonbeam's moon sways and bobs, and wobbles when it fires
+  if (s.userData.faces) { // a drum with flat sides stops square: once it's slowing it's steered onto the next face past where it would have stopped
+    const u = s.userData, st = Math.PI * 2 / u.faces, nx = Math.max(0, v - 25 * dt);
+    if (!(v < u.was)) { s.rotation.z += v * dt; u.stop = null; }
+    else { if (u.stop == null) { const left = v * v / 50; u.stop = Math.ceil((s.rotation.z + left) / st - 1e-6) * st; u.k = left ? (u.stop - s.rotation.z) / left : 0; } s.rotation.z = u.stop - u.k * nx * nx / 50; }
+    u.was = v; return;
+  }
   if (s.userData.hover === undefined) { s.rotation.z += v * dt; return; } s.rotation.y += v * dt; s.position.y = s.userData.hover + Math.sin(performance.now() * .003) * .01; }
 // the Crystal Companion's crystals: while it fires, a white-hot light runs along them toward the muzzle
 let gunPulse = null, gunCore = null;
@@ -673,14 +679,13 @@ const GUN_MODELS = {
     const green = mat(0x3f7a3a), dk = mat(0x2a3d28), yel = mat(0xffc933), hole = mat(0x101010);
     p(6, 6, 18, green, 0, 1, -19); for (const z of [-14, -24]) p(8, 8, 2, yel, 0, 1, z); // fat barrel and its bouncy stripes
     p(8, 8, 2, dk, 0, 1, -29); p(4, 4, 1, hole, 0, 1, -30.5); // muzzle
-    const spin = sub(0, -1, -5), sp = at(spin); // the drum
-    sp(10, 10, 10, dk, 0, 0, 0); sp(2, 1, 4, yel, 0, 5.5, 0); sp(1, 2, 4, yel, -5.5, 0, 0); sp(2, 1, 4, yel, 0, -5.5, 0);
+    const spin = sub(0, -1, -5), sp = at(spin); // the drum: it turns, and a reload slides all of it out to the side
+    sp(10, 10, 10, dk, 0, 0, 0); sp(2, 1, 4, yel, 0, 5.5, 0); sp(1, 2, 4, yel, -5.5, 0, 0); sp(2, 1, 4, yel, 0, -5.5, 0); sp(1, 6, 6, mat(0x555a55), 5.5, 0, 0); // its loading gate turns with it
     p(4, 6, 10, dk, 0, 0, 5); p(4, 8, 2, green, 0, 0, 11); // stock and butt
     p(4, 6, 4, dk, 0, -6, 4); p(4, 3, 4, dk, 0, -10.5, 5); // grip
-    p(2, 1, 4, dark, 0, -9.5, 0); p(1, 3, 1, mat(0x888888), .5, -7.5, -1.5); // guard and trigger
+    p(2, 1, 4, dark, 0, -9.5, 0); p(1, 3, 1, mat(0x888888), .5, -7.5, 1.5); // guard and trigger, on the grip and clear of the drum
     p(4, 7, 4, dk, 0, -5.5, -18); // front grip
-    const mag = sub(0, 0, 0), mg = at(mag); mg(1, 6, 6, mat(0x555a55), 5.5, -1, -5); // loading gate, swung open to reload
-    return { muzzle: [1, -31], grip: [4, 8, 5, 0, -7, 4], fore: [4, 7, 4, 0, -5.5, -18], bands: [-17, -20], band: [8, 8, 1], spin, mag };
+    return { muzzle: [1, -31], grip: [4, 8, 5, 0, -7, 4], fore: [4, 7, 4, 0, -5.5, -18], bands: [-17, -20], band: [8, 8, 1], spin, mag: spin, faces: 4 };
   },
   aerial({ p, mat, dark, glow, sub, at }) {
     const sky = mat(0x8fd0f5), dsky = mat(0x5aa6d8), white = mat(0xf2f6fa), gold = mat(0xe8b83a), dgold = mat(0xb08a2a);
@@ -1673,7 +1678,7 @@ function gunGeos(i, stars, grow, skin) {
     for (const g of Object.values(geos)) if (g) { g.translate(-s.off[0] * px, -s.off[1] * px, -s.off[2] * px); g.computeBoundingSphere(); }
     return { at: s.at.map((v, k) => v + s.off[k]), geos };
   };
-  return { m, main: main.length ? voxelGeos(main, px, core, near) : {}, spin: part(m.spin), round: part(m.round), mag: part(m.mag), rounds: m.rounds?.map(s => part(s)), charges: m.charges?.map(s => part(s)), bar: part(m.bar), pulse: m.pulse?.map(s => part(s)), flips: m.flips?.map(f => part(f, near)) };
+  return { m, main: main.length ? voxelGeos(main, px, core, near) : {}, spin: part(m.spin), round: part(m.round), mag: m.mag === m.spin ? null : part(m.mag), rounds: m.rounds?.map(s => part(s)), charges: m.charges?.map(s => part(s)), bar: part(m.bar), pulse: m.pulse?.map(s => part(s)), flips: m.flips?.map(f => part(f, near)) };
 }
 // gun pictures (hotbar, armory, chests): muzzle turned away a little, seen from above
 const PIC_TURN = { moonbeam: Math.PI / 2 - .9 }, picYaw = (i, yaw) => yaw - Math.PI / 2 + (PIC_TURN[BASE[i].id] || 0); // the moon faces you
@@ -1692,9 +1697,9 @@ function makeGun(i, g, stars, grow = growStage(i), skin = '') {
   const charges = b.charges?.map(sub), bar = sub(b.bar), round = sub(b.round);
   if (charges && b.m.bow) charges.bow = { round, z0: round ? round.position.z : 0, px }; // the Longbow's string and arrow
   if (charges && bar) { for (const m of bar.children) m.material = gunGlow.clone(); charges.bar = bar; } // its own material, so each gun's bar has its own brightness
-  const spin = sub(b.spin); if (spin && b.m.hover) spin.userData.hover = spin.position.y; if (spin && b.m.flat) spin.userData.flat = true; if (spin && b.m.sway) { Object.assign(spin.userData, { sway: 0, hover: spin.position.y }); spin.rotation.y = b.m.sway; } if (spin && b.m.spinUp) spin.userData.core = core;
+  const spin = sub(b.spin); if (spin && b.m.hover) spin.userData.hover = spin.position.y; if (spin && b.m.flat) spin.userData.flat = true; if (spin && b.m.faces) spin.userData.faces = b.m.faces; if (spin && b.m.sway) { Object.assign(spin.userData, { sway: 0, hover: spin.position.y }); spin.rotation.y = b.m.sway; } if (spin && b.m.spinUp) spin.userData.core = core;
   const flips = b.flips?.map(sub); if (flips?.[1]) { flips[1].position.sub(flips[0].position); flips[0].add(flips[1]); } // a balisong's bite handle rides on the blade's tang
-  return { muzzle: b.m.muzzle.map(n => n * px), grip: gunBox(b.m.grip, px), fore: gunBox(b.m.fore, px), low: gunBox(b.m.low, px), spin, round, mag: sub(b.mag), rounds: b.rounds?.map(sub), charges, pulse: b.pulse?.map(sub), holo: b.m.holo && b.m.holo.map(n => n * px), core, flips, dual: b.m.dual ? b.m.dual * px : 0 };
+  return { muzzle: b.m.muzzle.map(n => n * px), grip: gunBox(b.m.grip, px), fore: gunBox(b.m.fore, px), low: gunBox(b.m.low, px), spin, round, mag: b.m.mag && b.m.mag === b.m.spin ? spin : sub(b.mag), rounds: b.rounds?.map(sub), charges, pulse: b.pulse?.map(sub), holo: b.m.holo && b.m.holo.map(n => n * px), core, flips, dual: b.m.dual ? b.m.dual * px : 0 };
 }
 // the gun's outer pixels, for keeping arms out of it
 const gunCellCache = {};
@@ -1730,7 +1735,7 @@ function palmOut(cells, c, dir, o, m, px, u) {
 }
 const PALM_FAR = .09, PALM_GAP = .004;
 function vmArm(left, box, dir, low = 0, at = null, size = 1) { // at: the fist's end this far out along the arm, instead of the part in its palm; size: [thicker, longer]
-  armGeos ??= [partBox(4, 12, 4, 40, 16, ARM_U), partBox(4, 12, 4, 32, 48, ARM_U)];
+  armGeos ??= [[40, 16], [32, 48]].flatMap(([a, b]) => { const R = regions(a, b, 4, 12, 4), top = ([x, y, w]) => [x, y, w, 1]; return [partBox(4, 12, 4, a, b, ARM_U), skinBox(4, 12, 4, ARM_U, [top(R.left), top(R.right), R.top, R.top, top(R.front), top(R.back)])]; }); // each arm, then its shoulder end drawn on and on
   const L = prof.look ?? PRESETS[0].look, k = JSON.stringify(L);
   const mat = armMats[k] ??= lam({ map: skinTexture(L) });
   dir.normalize();
@@ -1742,8 +1747,8 @@ function vmArm(left, box, dir, low = 0, at = null, size = 1) { // at: the fist's
     const o = new THREE.Vector3(left ? 1 : -1, 0, 0).applyQuaternion(piv.quaternion), m = new THREE.Vector3(0, 0, 1).applyQuaternion(piv.quaternion);
     piv.position.set(...c).addScaledVector(dir, -2 * u).addScaledVector(o, palmOut(gunCells(cur), c, dir, o, m, gunPx(cur), u) + PALM_GAP + 2 * u);
   }
-  for (let s = 0; s < 3; s++) { // the arm's front faces up at you; extra length so the arm's end never shows, every other piece turned end for end so a sleeve carries on as sleeve, not as a second hand
-    const m = new THREE.Mesh(armGeos[left ? 1 : 0], mat); m.position.y = (6 + s * 12) * ARM_U; if (s & 1) m.rotation.x = Math.PI; m.userData.shared = true; piv.add(m);
+  for (let s = 0; s < 3; s++) { // the arm's front faces up at you; past its own length it's plain sleeve, so its end never shows
+    const m = new THREE.Mesh(armGeos[(left ? 2 : 0) + (s ? 1 : 0)], mat); m.position.y = (6 + s * 12) * ARM_U; m.userData.shared = true; piv.add(m);
   }
   vm.add(piv);
   return piv;
@@ -1794,25 +1799,39 @@ function fpArm(left, h, fore, low) {
 let gunG = null, gunArmR = null, fpTurn = 0, gunDual = 0;
 const gunHandP = new THREE.Vector3(), Q_ID = new THREE.Quaternion(), V_0 = new THREE.Vector3();
 const _fq = new THREE.Quaternion(), _fv = new THREE.Vector3(), _fd = new THREE.Vector3(), _fm = new THREE.Vector3();
+const ARM_SHOW = 11.5, _faQ = new THREE.Quaternion(), _faR = new THREE.Quaternion(), _faK = new THREE.Quaternion(), _faP = new THREE.Vector3(), _faC = new THREE.Vector3(), _faD = new THREE.Vector3(), _faE = new THREE.Vector3();
+function armSeen(piv, at, q) { // is an arm there, turned so, still in view an arm's length from the hand?
+  const t = Math.tan(camera.fov * Math.PI / 360), a = t * camera.aspect, w = 2 * ARM_U * piv.scale.x, L = ARM_SHOW * ARM_U * piv.scale.y;
+  for (let k = 0; k < 4; k++) {
+    _faC.set(k & 1 ? w : -w, L, k & 2 ? w : -w).applyQuaternion(q).add(at).multiply(vm.scale).applyQuaternion(vm.quaternion).add(vm.position);
+    if (_faC.z < -.02 && Math.abs(_faC.y) < -_faC.z * t && Math.abs(_faC.x) < -_faC.z * a) return true;
+  }
+  return false;
+}
+const armShows = (piv, f, hand, d) => { _faQ.setFromUnitVectors(f.d0, d); _faP.copy(f.off).applyQuaternion(_faQ).add(hand); return armSeen(piv, _faP, _faQ.multiply(f.q0)); }; // an arm that follows the gun, along d
+const armDown = () => _faE.set(0, -1, Math.tan(camera.fov * Math.PI / 360)).normalize().applyQuaternion(_faK.copy(vm.quaternion).invert()); // the shortest way out of the bottom of the view
+function armTrim(piv) { // an arm that's just placed (the hand that comes up to reload): turned about its hand the same way
+  if (!armSeen(piv, piv.position, piv.quaternion)) return;
+  _faD.set(0, 1, 0).applyQuaternion(piv.quaternion); _faR.setFromUnitVectors(_faD, armDown()); _faP.copy(piv.quaternion);
+  let lo = 0, hi = 1;
+  for (let i = 0; i < 8; i++) { const k = (lo + hi) / 2; if (armSeen(piv, piv.position, _faQ.identity().slerp(_faR, k).multiply(_faP))) lo = k; else hi = k; }
+  piv.quaternion.copy(_faQ.identity().slerp(_faR, hi).multiply(_faP));
+}
 function armFollow(piv, P) { // P: where the hand goes, in the gun's frame
-  const f = piv.userData.fp; _fv.copy(P).applyMatrix4(gunG.matrix);
-  _fq.setFromUnitVectors(f.d0, _fd.copy(f.sh).sub(_fv).normalize());
+  const f = piv.userData.fp; _fv.copy(P).applyMatrix4(gunG.matrix); _fd.copy(f.sh).sub(_fv).normalize();
+  if (armShows(piv, f, _fv, _fd)) { // too much arm on a wide view: it comes up more steeply from the bottom of the screen, as little as it takes
+    _faR.setFromUnitVectors(_fd, armDown());
+    let lo = 0, hi = 1;
+    for (let i = 0; i < 8; i++) { const k = (lo + hi) / 2; if (armShows(piv, f, _fv, _faD.copy(_fd).applyQuaternion(_faK.identity().slerp(_faR, k)))) lo = k; else hi = k; }
+    _fd.applyQuaternion(_faK.identity().slerp(_faR, hi));
+  }
+  _fq.setFromUnitVectors(f.d0, _fd);
   piv.quaternion.copy(f.q0).premultiply(_fq); piv.position.copy(f.off).applyQuaternion(_fq).add(_fv);
 }
 function fpHeld(a, w, ads) {
   if (!gunG) return;
   heldGun(gunG.quaternion, gunG.position, w.bow ? bowFpQ : w.boomer ? BOOMER_FPQ : w.hold === 'pole' ? POLE_FP.q : Q_ID, V_0, a, gunHandP, 1, w.wand && !w.melee ? WAND_UP * (1 - a.level) * (1 - ads) : 0); // a wand rests tipped up in your hand
   gunG.updateMatrix();
-  if (gunMag) gunMag.position.copy(gunMag.userData.rest).add(_fv.set(a.mx, a.my, a.mz));
-  flipShow(gunFlips, a); if (w.thrown) heldShow(gunG, a.gone);
-  if (gunArmR) armFollow(gunArmR, a.dr ? _fm.copy(gunArmR.userData.fp.c).setZ(gunArmR.userData.fp.c.z + a.dr) : gunArmR.userData.fp.c); // a drawing hand comes back with the string
-  if (gunArmL) { _fm.copy(gunArmL.userData.fp.c); _fm.z += a.az; if (a.left > 0 && gunMag) _fm.lerp(_fd.copy(partMid(gunMag)).add(gunMag.position), a.left); armFollow(gunArmL, _fm); }
-  if (gunHand) { // a free left hand comes up to the mag
-    gunHand.visible = a.left > .01;
-    gunHand.position.copy(gunHand.userData.rest).add(_fv.set(a.mx, a.my, a.mz)).applyMatrix4(gunG.matrix); gunHand.position.y -= (1 - a.left) * .35;
-    gunHand.quaternion.copy(gunHand.userData.q0).premultiply(gunG.quaternion);
-  }
-  if (heldToss(gunG.quaternion, gunG.position, a, w)) gunG.updateMatrix(); // up out of your hand
   if (a.sw || a.push || a.tw) { // the arms swing at your shoulders, behind and below your eye, and turn with your chest
     const c = Math.cos(fpTurn), s = Math.sin(fpTurn);
     _fm.set(0, (SH_R[1] - EYE_PX[1]) * BOT_U, EYE_PX[2] * BOT_U);
@@ -1820,6 +1839,16 @@ function fpHeld(a, w, ads) {
     vm.position.sub(_fm).applyQuaternion(_fq).add(_fm).addScaledVector(_fd.set(s, 0, -c), a.push); vm.quaternion.premultiply(_fq);
     if (a.tw) { _fq.setFromAxisAngle(UP_V, a.tw); vm.position.sub(_fm).applyQuaternion(_fq).add(_fm); vm.quaternion.premultiply(_fq); }
   }
+  if (gunMag) gunMag.position.copy(gunMag.userData.rest).add(_fv.set(a.mx, a.my, a.mz));
+  flipShow(gunFlips, a); if (w.thrown) heldShow(gunG, a.gone);
+  if (gunArmR) armFollow(gunArmR, a.dr ? _fm.copy(gunArmR.userData.fp.c).setZ(gunArmR.userData.fp.c.z + a.dr) : gunArmR.userData.fp.c); // a drawing hand comes back with the string
+  if (gunArmL) { _fm.copy(gunArmL.userData.fp.c); _fm.z += a.az; if (a.left > 0 && gunMag) _fm.lerp(_fd.copy(partMid(gunMag)).add(gunMag.position), a.left); armFollow(gunArmL, _fm); }
+  if (gunHand) { // a free left hand comes up to the mag
+    gunHand.visible = a.left > .01;
+    gunHand.position.copy(gunHand.userData.rest).add(_fv.set(a.mx, a.my, a.mz)).applyMatrix4(gunG.matrix); gunHand.position.y -= (1 - a.left) * .35;
+    gunHand.quaternion.copy(gunHand.userData.q0).premultiply(gunG.quaternion); if (gunHand.visible) armTrim(gunHand);
+  }
+  if (heldToss(gunG.quaternion, gunG.position, a, w)) gunG.updateMatrix(); // up out of your hand
 }
 // the Void Lantern in your view: big on the right, your fist on the right end of its handle at the screen's edge, the arm running off the screen
 const LAN = { in: -.04, up: .64, far: .9, grip: .155, dir: [.08, -.81, .58], at: -.05, size: [1.15, 1.15] }, LAN_FOV = Math.tan(75 * Math.PI / 360);

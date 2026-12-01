@@ -11,12 +11,9 @@ const HUTS = [[-34, 27, [1, 0]], [-34, -27, [1, 0]], [6, 36, [0, -1]]];
 // the deep sea drowns you, the pool is safe
 const SEA_D = 3, POOL = [-21, -9, -5, 5], POOL_Y = .7, POOL_F = -1.5; // pool water level and floor
 const inPool = (x, z, r = 0) => x + r > POOL[0] && x - r < POOL[1] && z + r > POOL[2] && z - r < POOL[3];
-const drawSeabed = g => {
-  noise(g, [200, 182, 136], 16);
-  for (let i = 0; i < 7; i++) { g.fillStyle = ['rgba(150,125,85,.45)', 'rgba(235,225,195,.5)'][i % 2]; g.fillRect(Math.random() * 16 | 0, Math.random() * 16 | 0, 1, 1); }
-};
+const seabedOf = m => groundTex('sand', [200, 182, 136], m, 15);
 // deep sea floor
-addGround(G, lam({ map: tex(drawSeabed, G * 2, G * 2) })).position.y = -SEA_D;
+addGround(G, lam({ map: seabedOf(G * 2) })).position.y = -SEA_D;
 addWall(0, -RA, RA * 2 + .3, .3); addWall(0, RA, RA * 2 + .3, .3);
 addWall(-RA, 0, .3, RA * 2 + .3); addWall(RA, 0, .3, RA * 2 + .3);
 
@@ -173,22 +170,15 @@ function cellMesh(quads, mats) {
 }
 // darker corners at the foot of each step
 const occ = (x, z, h) => { let n = 0; for (const [a, b] of [[-1, -1], [0, -1], [-1, 0], [0, 0]]) { const i = x + O + a, j = z + O + b; if (inGrid(i, j) && H[at(i, j)] > h + .01) n++; } return 1 - .14 * n; };
-const topQuad = (m, x0, z0, y, h = y) => [m, [[x0, y, z0, 0, 1, occ(x0, z0, h)], [x0 + 1, y, z0, 1, 1, occ(x0 + 1, z0, h)], [x0 + 1, y, z0 + 1, 1, 0, occ(x0 + 1, z0 + 1, h)], [x0, y, z0 + 1, 0, 0, occ(x0, z0 + 1, h)]], [0, 1, 0]];
-const drawGrass = g => {
-  noise(g, [104, 168, 72], 20);
-  for (let i = 0; i < 6; i++) { g.fillStyle = ['rgba(55,105,35,.5)', 'rgba(175,215,115,.5)'][i % 2]; g.fillRect(Math.random() * 16 | 0, Math.random() * 16 | 0, 1, 2); }
-};
-const drawSand = g => {
-  noise(g, [226, 206, 156], 16);
-  for (let i = 0; i < 7; i++) { g.fillStyle = ['rgba(170,140,95,.45)', 'rgba(255,245,215,.6)'][i % 2]; g.fillRect(Math.random() * 16 | 0, Math.random() * 16 | 0, 1, 1); }
-};
-const lawn = tex(drawGrass);
+const topQuad = (m, x0, z0, y, h = y) => [m, [[x0, y, z0, x0, -z0, occ(x0, z0, h)], [x0 + 1, y, z0, x0 + 1, -z0, occ(x0 + 1, z0, h)], [x0 + 1, y, z0 + 1, x0 + 1, -z0 - 1, occ(x0 + 1, z0 + 1, h)], [x0, y, z0 + 1, x0, -z0 - 1, occ(x0, z0 + 1, h)]], [0, 1, 0]];
+const sandOf = (rx, ry = rx) => tex(g => GROUND.sand(g, [226, 206, 156], 15), rx / 4, ry / 4, 64);
+const lawn = groundTex('grass', [104, 168, 72], 1, 20);
 // ground, shore and sea floor
 {
   const wet = tex(g => noise(g, [198, 176, 130], 12));
-  const mats = [decal({ map: wet, vertexColors: true }), decal({ map: tex(drawSand), vertexColors: true }), decal({ map: lawn, vertexColors: true }),
+  const mats = [decal({ map: wet, vertexColors: true }), decal({ map: sandOf(1), vertexColors: true }), decal({ map: lawn, vertexColors: true }),
     lam({ vertexColors: true, map: tex(g => { noise(g, [176, 156, 112], 16); g.fillStyle = 'rgba(120,100,70,.4)'; for (const y of [3, 9, 14]) g.fillRect(0, y, 16, 1); }) }),
-    lam({ vertexColors: true, map: tex(drawSeabed) }), decal({ map: paving, vertexColors: true })];
+    lam({ vertexColors: true, map: seabedOf(1) }), decal({ map: paving, vertexColors: true })];
   const CH = 14;
   // side of a cell, from y0 up to y1
   const side = (quads, x0, z0, a, b, y0, y1) => {
@@ -696,7 +686,7 @@ function hotelNav(p, t) {
 
 // --- volleyball court ---
 const PIT = [.5, 15.5, 16.5, 27.5];
-flatPlane(PIT[1] - PIT[0], PIT[3] - PIT[2], decal({ map: tex(drawSand, PIT[1] - PIT[0], PIT[3] - PIT[2]) }), 8, LAND_Y + .01, 22);
+flatPlane(PIT[1] - PIT[0], PIT[3] - PIT[2], decal({ map: sandOf(PIT[1] - PIT[0], PIT[3] - PIT[2]) }), 8, LAND_Y + .01, 22);
 for (const [w, d, x, z] of [[15.2, .2, 8, PIT[2]], [15.2, .2, 8, PIT[3]], [.2, 11.2, PIT[0], 22], [.2, 11.2, PIT[1], 22]]) {
   const b = box(w, .12, d, wood); b.position.set(x, .06, z); add(b); meshSolids(b);
 }
@@ -965,7 +955,7 @@ for (const [gx, gz, gr] of GROVES) {
   }
 }
 // little islands
-const isleMat = lam({ map: tex(drawSand, 6, 6) });
+const isleMat = lam({ map: sandOf(6) });
 for (const [x, z, r] of [[92, -48, 7], [-78, 74, 6], [-96, -36, 8], [34, 104, 5], [-30, -100, 6]]) {
   const isle = new THREE.Mesh(pxCyl(r, r + 2, SEA_D + .4, 12), isleMat); isle.position.set(x, (.4 - SEA_D) / 2, z); add(isle);
   const n = 2 + (r > 6 ? 2 : 1);

@@ -30,7 +30,7 @@ const slate = surf(lam({ map: tex(g => { noise(g, [74, 72, 88], 12); g.fillStyle
 const iron = surf(lam({ color: 0x2a2c34 }), 'metal'), gold = surf(lam({ color: 0xe0b040, emissive: 0x4a3408 }), 'metal');
 const glowMat = lam({ color: 0xffe2a4, emissive: 0xffb04a, emissiveIntensity: 1.3 }), fireMat = lam({ color: 0xffb060, emissive: 0xff6a18, emissiveIntensity: 1.5 });
 const black = lam({ color: 0x1a1a1e }), orange = lam({ color: 0xf08a2a }), scarf = lam({ color: 0xc8322c }), red = surf(lam({ color: 0xc8322c }), 'wood'), green = surf(lam({ color: 0x2f8a4c }), 'wood'), white = lam({ color: 0xf2f2f4 }), cream = lam({ color: 0xead9b8 });
-const needle = surf(lam({ map: tex(g => { noise(g, [38, 90, 62], 18); dots(g, 'rgba(14,40,26,.4)', 10, 2, 1); }) }), 'grass');
+const needle = surf(lam({ map: tex(leafPic([38, 90, 62], 18)) }), 'grass');
 const paneTex = on => tex(g => { g.fillStyle = '#3a2a1e'; g.fillRect(0, 0, 16, 16); g.fillStyle = on ? '#ffd27a' : '#232e46'; for (const [x, y] of [[2, 2], [9, 2], [2, 9], [9, 9]]) g.fillRect(x, y, 5, 5); if (on) { g.fillStyle = '#fff2c0'; g.fillRect(3, 3, 2, 2); g.fillRect(10, 10, 2, 2); } });
 const litTex = paneTex(true), winLit = lam({ map: litTex, emissive: 0xffffff, emissiveMap: litTex, emissiveIntensity: .9 }), winDark = lam({ map: paneTex(false) });
 const doorMat = lam({ map: tex(g => { noise(g, [112, 58, 40], 10); g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(0, 0, 16, 1); g.fillRect(0, 0, 1, 16); g.fillRect(15, 0, 1, 16); g.fillStyle = '#2f8a4c'; for (let y = 2; y < 9; y++) for (let x = 4; x < 12; x++) { const d = Math.hypot(x - 7.5, y - 5); if (d < 3.6 && d > 1.6) g.fillRect(x, y, 1, 1); } g.fillStyle = '#d2312c'; g.fillRect(7, 8, 2, 1); g.fillStyle = '#e0b040'; g.fillRect(12, 9, 1, 2); }) });

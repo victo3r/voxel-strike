@@ -282,25 +282,36 @@ function feed(html) {
   while ($('feed').children.length > 5) $('feed').firstChild.remove();
   setTimeout(() => d.remove(), 5000);
 }
+const killPts = (streak, head) => MR.kills ? 1 : KILL_PTS + (head ? HEAD_PTS : 0) + (STREAKS[streak] ? STREAKS[streak][0] : streak > STREAK_PTS_AFTER ? STREAK_PTS : 0); // kill-only modes: headshots and streaks are just announced
+// what was special about a kill of yours, most telling first: words only, they pay nothing
+let matchKills = 0, grudge = null; // grudge: whoever got you last
+function killTags(victim) {
+  const w = BASE[killGunNow()] || {}, at = victim?.b?.g.position, d = at ? at.distanceTo(P.pos) : -1, t = [];
+  if (!matchKills && recs.every(r => r.you ? r.kills <= 1 : !r.kills)) t.push('FIRST BLOOD');
+  if (victim && victim === grudge) { t.push('REVENGE'); grudge = null; }
+  if (respawnT > 0) t.push('FROM THE GRAVE'); else if (P.hp <= P.max * .2) t.push('LOW HEALTH');
+  if (d >= 40) t.push('LONG SHOT'); else if (d >= 0 && d < 3 && !w.melee) t.push('POINT BLANK');
+  if (respawnT <= 0 && !P.onGround && !(w.rocket || w.grenade || w.burn)) t.push('JUMP SHOT'); // not for what lands or burns after you've left the ground
+  return t;
+}
 // someone died: kill, assists, points
 function scoreKill(killer, victim, head, helpers) {
   victim.deaths++; victim.streak = 0;
   if (helpers && !MR.kills) for (const h of helpers) {
     if (h === killer || h === victim || !recs.includes(h)) continue;
     h.score += ASSIST_PTS; h.assists = (h.assists ?? 0) + 1;
-    if (h.you) toast('+' + ASSIST_PTS + ' ASSIST', '#e8e8e8');
+    if (h.you) assistNotice(victim);
   }
   if (killer && killer !== victim) {
     killer.kills++; killer.streak++;
-    const st = STREAKS[killer.streak];
-    // kill-only modes: headshots and streaks are just announced
-    const pts = MR.kills ? 1 : KILL_PTS + (head ? HEAD_PTS : 0) + (st ? st[0] : killer.streak > STREAK_PTS_AFTER ? STREAK_PTS : 0);
+    const pts = killPts(killer.streak, head);
     killer.score += pts;
     if (killer.you) {
       missionKill(head, killer.streak); seasonKill(head, victim.b?.g.position, killer.streak); gsKill(head, killer.streak);
       if (!net.on && youFx().cheer && respawnT <= 0) soulHeal(null, victim.b ? victim.b.g.position.clone().setY(victim.b.g.position.y + 1) : P.pos.clone(), youFx().cheer); // the Elf Tunic
-      killNotice(`${MR.kills ? '+1 KILL' : '+' + pts}${head ? ' · HEADSHOT' : ''}`, killer.streak, head, eventKill(head));
+      killNotice({ pts, streak: killer.streak, head, ev: eventKill(head), victim, tags: killTags(victim) });
     }
+    matchKills++;
   }
   feed(killer && killer !== victim ? `${nameTag(killer)} ${head ? ico('head') : ico('skull')} ${nameTag(victim)}` : `${nameTag(victim)} ${ico('skull')}`);
   const st = killer && killer !== victim && STREAKS[killer.streak];
@@ -504,7 +515,7 @@ function angelTick(b, t) {
 function angelGone(b) { b.angel.mats.forEach(m => m.dispose()); b.angel = null; const bm = beams.get(b); if (bm) { scene.remove(bm.g); beams.delete(b); } }
 // you died: respawn wait, the camera watches who got you
 function youDownFx(by) {
-  respawnT = YOU_RESPAWN; killedBy = by ? by.rec.name : ''; P.burn = 0; P.hp = 0;
+  respawnT = YOU_RESPAWN; killedBy = by ? by.rec.name : ''; grudge = by?.rec ?? null; P.burn = 0; P.hp = 0;
   killCam = by && !friendly(by, YOU_T) ? { b: by, at: by.g.position.clone(), yaw: P.yaw, pitch: P.pitch } : null;
 }
 function botDash(b, tp, d) {
@@ -1121,7 +1132,7 @@ function giveGun(g) {
 }
 // set up the mode you picked
 function setupMode() {
-  matchOver = false; respawnT = 0; lastTop = lastBoard = ''; killedBy = ''; youHelpers.clear(); killCam = null;
+  matchOver = false; respawnT = 0; lastTop = lastBoard = ''; killedBy = ''; matchKills = 0; grudge = null; youHelpers.clear(); killCam = null;
   MR = starterNext && !net.on ? STARTER : RULES[mode] || RULES.dm; MATCH_T = MR.t; YOU_RESPAWN = MR.you; JOIN_T = MR.join; starterNext = false;
   BOT_COUNT = net.on || walkMap || mode === 'range' ? 0 : MR.players[MAP.size] - 1; // ?walk (input.js) and the range: nobody else
   $('post').style.display = 'none'; document.body.classList.remove('results'); $('board').style.display = 'none'; $('banner').style.opacity = 0; hideKillerCard(); // clears "KILLED BY"
@@ -1140,7 +1151,7 @@ function setupMode() {
     CATS.forEach(([c], s) => { const g = loadoutGun(c); giveGun(g); slotGun[s] = g; });
     cur = slotGun[0]; buildGun(); renderHotbar();
   }
-  musicMatch(mapId, pvp() ? 'dm' : mode); // bot matches use the deathmatch music
+  musicMatch(mapId, mode === 'range' ? mode : pvp() ? 'dm' : mode); // bot matches use the deathmatch music; the range has no clock for it to follow
   tipStart(); missionMark(); achMark(); eventMark(); seasonMark(); gsMark();
   if (mode === 'range') rangeSetup();
 }

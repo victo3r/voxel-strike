@@ -23,6 +23,7 @@ function renderBoost() {
     `<div class="bn">YOU HAVE <b>${n}</b></div>` +
     `<div class="bs"><span>BOOST MY NEXT</span><button id="boostLess" ${k > 0 ? '' : 'disabled'}>${ico('left')}</button><b class="${k ? 'on' : ''}">${k}</b>` +
     `<button id="boostMore" ${k < n ? '' : 'disabled'}>${ico('right')}</button><span>${k === 1 ? 'GAME' : 'GAMES'}</span></div>` +
+    `<div class="bq"><button id="boostNone" ${k > 0 ? '' : 'disabled'}>NONE</button><button id="boostAll" ${k < n ? '' : 'disabled'}>ALL</button></div>` +
     (ads ? `<button id="boostAd" ${wait > 0 ? 'disabled' : ''}>${ico('video')} ${wait > 0 ? `NEXT AD IN ${Math.floor(wait / 60)}:${String(wait % 60).padStart(2, '0')}` : 'WATCH AD · +1'}</button>` : '') +
     `<p class="be">Level up to earn more</p>` +
     `<button id="boostX">CLOSE</button>`;
@@ -37,6 +38,7 @@ $('boost').addEventListener('click', e => {
   if (!id && e.target.id === 'boost') return closeBoost(); // clicked outside the card
   if (id === 'boostX') return closeBoost();
   if (id === 'boostLess' || id === 'boostMore') { prof.boostSet = Math.max(0, Math.min(boosts(), boostSet() + (id === 'boostMore' ? 1 : -1))); saveProf(); sfx('ui'); }
+  else if (id === 'boostNone' || id === 'boostAll') { prof.boostSet = id === 'boostAll' ? boosts() : 0; saveProf(); sfx('ui'); }
   else if (id === 'boostAd') {
     adNext = performance.now() + AD_GAP * 1000; // no second ad for a while, watched or not
     cgRewarded(() => { prof.boosts = boosts() + 1; saveProf(); renderBoost(); sfx('buy'); netToast('+1 2× BOOSTER'); },

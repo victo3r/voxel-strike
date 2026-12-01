@@ -5,6 +5,7 @@ function renderMoved() {
   const me = auth && !auth.cg ? auth.user : null;
   $('movedBox').innerHTML = `<h1>NEW NAME, NEW HOME</h1><p>Voxel Strike is now <b>Blockslingers</b> and it lives at <b>blockslingers.com</b></p>` +
     `<p>${me ? `Sign in there as <b>${esc(me)}</b> and all your stuff comes with you` : 'Make an account here first and all your stuff comes with you'}</p>` +
+    `<p class="mvS">Blocked where you are? No rush, this page stays up for now</p>` +
     `<div class="mvB">${me ? '' : '<button id="movedAcct">MAKE AN ACCOUNT</button>'}<button id="movedGo" class="go">TAKE ME THERE</button><button id="movedX">LATER</button></div>`;
 }
 const openMoved = () => { renderMoved(); $('moved').style.display = 'flex'; };

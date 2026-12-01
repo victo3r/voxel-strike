@@ -22,7 +22,7 @@ const rock = surf(lam({ map: tex(g => { noise(g, [130, 128, 118], 22); g.fillSty
 const bronze = surf(lam({ color: 0x8a6a3a, emissive: 0x1a1006 }), 'metal'), gongMat = surf(lam({ color: 0xc89a48, emissive: 0x3a260a }), 'metal'), gold = lam({ color: 0xd8a640, emissive: 0x3a2808 });
 const bark = surf(lam({ map: tex(g => { noise(g, [80, 58, 50], 16); g.fillStyle = 'rgba(30,18,14,.35)'; for (const y of [3, 9, 13]) g.fillRect(0, y, 16, 1); }) }), 'wood');
 const blooms = [[246, 194, 212], [238, 168, 194], [250, 216, 228]].map(c => lam({ map: tex(g => { noise(g, c, 22); g.fillStyle = 'rgba(255,255,255,.55)'; for (let i = 0; i < 10; i++) g.fillRect(Math.random() * 16 | 0, Math.random() * 16 | 0, 1, 1); g.fillStyle = 'rgba(196,86,128,.4)'; for (let i = 0; i < 8; i++) g.fillRect(Math.random() * 16 | 0, Math.random() * 16 | 0, 1, 1); }) }));
-const pine = lam({ map: tex(g => { noise(g, [52, 92, 62], 20); g.fillStyle = 'rgba(20,40,24,.35)'; for (let i = 0; i < 10; i++) g.fillRect(Math.random() * 16 | 0, Math.random() * 16 | 0, 2, 1); }) });
+const pine = leafy(lam({ map: tex(leafPic([52, 92, 62], 20)) }));
 const moss = lam({ map: tex(g => { noise(g, [96, 132, 66], 18); g.fillStyle = 'rgba(60,90,40,.4)'; for (let i = 0; i < 10; i++) g.fillRect(Math.random() * 16 | 0, Math.random() * 16 | 0, 1, 1); }) });
 const glowMat = lam({ color: 0xffe0a8, emissive: 0xffb050, emissiveIntensity: 1.2 });
 const lanternRed = lam({ color: 0xd8402c, emissive: 0xb02410, emissiveIntensity: .8 });
@@ -168,7 +168,7 @@ function pineTree(x, z, y0, s = 1) {
 }
 
 // --- the ground, the paths, the outer walls ---
-addGround(150, lam({ map: tex(g => { noise(g, [116, 148, 80], 16); g.fillStyle = 'rgba(70,100,46,.35)'; for (let i = 0; i < 10; i++) g.fillRect(Math.random() * 16 | 0, Math.random() * 16 | 0, 1, 2); g.fillStyle = 'rgba(250,220,230,.6)'; for (let i = 0; i < 3; i++) g.fillRect(Math.random() * 16 | 0, Math.random() * 16 | 0, 1, 1); }, 150, 150) }));
+addGround(150, lam({ map: groundTex('grass', [116, 148, 80], 150, 16, g => { for (let i = 0; i < 26; i++) pxDab(g, [246, 214, 226], Math.random() * 64 | 0, Math.random() * 64 | 0); }) })); // fallen petals
 const PATHS = [[-2, 2, -13.4, 27.4], [-7.4, -2, -1.1, 1.1], [2, 15.4, -1.1, 1.1]], GRAVEL = [[3.6, 13.8, -12.6, -3.2], [3.6, 13.8, 3.2, 12.6]];
 for (const [x0, x1, z0, z1] of PATHS) flat(x0, x1, z0, z1, paveMat, .012, 2);
 for (const [x0, x1, z0, z1] of GRAVEL) {

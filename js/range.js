@@ -1,5 +1,7 @@
 // the target range: you alone with dummies, any gun off the rack, nothing paid or counted
 let rangeDummies = [], rangeT = 0, rangeGun = null, rackCat = null, rangeNums = [], rangeBurst = null, rangeTop = '';
+const RANGE_SIZES = [.25, .5, .75, 1, 1.5, 2]; // how big the targets can be set
+let rangeK = 1; try { const k = +localStorage.getItem('voxelstrike-rangesize'); if (RANGE_SIZES.includes(k)) rangeK = k; } catch {}
 // a straw dummy's skin: burlap, button eyes, a stitched mouth, a target on its chest and rope at the waist and wrists
 let dummySkin = null;
 function dummySkinTex() {
@@ -29,12 +31,36 @@ function rangeSetup() {
   const [x, z] = MAP.spawn; respawnYou(x, z, 0);
   if (rangeGun !== null) { rangeTake(rangeGun, true); rangeGun = null; }
   dummyTag ??= tagMat('DUMMY', '#e8c23a');
-  rangeDummies = MAP.dummies.map(([x, d, kind], i) => ({ x, z: RANGE_FL - d, kind: kind || '', b: null, back: .2 + i * .06, hitAt: -9, ph: i * 1.7, sp: d > 20 ? .55 : .9 }));
+  rangeDummies = MAP.dummies.map(([x, d, kind, h, rx, rz, lap], i) => ({ x, z: RANGE_FL - d, kind: kind || '', b: null, back: .2 + i * .06, hitAt: -9, ph: i * 1.7, sp: d > 20 ? .55 : .9,
+    fly: kind === 'fly' ? { h, rx, rz, w: Math.PI * 2 / lap, drone: droneMake() } : null }));
 }
 function rangeLeave() { if (mode === 'range' && rangeFrom) [mode, mapId] = rangeFrom; }
 function rangeClear() {
   for (const n of rangeNums) { n.s.parent?.remove(n.s); n.s.material.map.dispose(); n.s.material.dispose(); }
+  for (const D of rangeDummies) D.fly?.drone.parent?.remove(D.fly.drone);
   rangeNums = []; rangeDummies = [];
+}
+// the drone a flying dummy hangs under: a body, four arms with a rotor each, a line down to the dummy
+let droneMats = null;
+function droneMake() {
+  const M = droneMats ??= { body: lam({ color: 0x3a3f48 }), trim: lam({ color: 0xe8c23a }), blade: lam({ color: 0x1c1e22 }), lamp: lam({ color: 0xff5040, emissive: 0xff3020, emissiveIntensity: 1.2 }), line: lam({ color: 0x7a5a32 }) };
+  const g = new THREE.Group(), put = (w, h, d, m, x, y, z, to = g) => { const b = new THREE.Mesh(unit, m); b.scale.set(w, h, d); b.position.set(x, y, z); to.add(b); return b; };
+  put(.46, .16, .46, M.body, 0, 0, 0); put(.5, .05, .2, M.trim, 0, .02, 0); put(.1, .08, .1, M.lamp, 0, -.11, .19);
+  g.userData.rotors = [];
+  for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+    put(.5, .06, .06, M.body, sx * .36, .02, sz * .36).rotation.y = Math.atan2(-sz, sx); put(.1, .12, .1, M.body, sx * .54, .06, sz * .54);
+    const r = new THREE.Group(); r.position.set(sx * .54, .14, sz * .54); g.add(r); put(.56, .02, .07, M.blade, 0, 0, 0, r); put(.07, .02, .56, M.blade, 0, 0, 0, r); g.userData.rotors.push(r);
+  }
+  g.userData.line = put(.03, .42, .03, M.line, 0, -.29, 0);
+  scene.add(g); return g;
+}
+// where a flying dummy's feet are now (its chest keeps its height whatever its size), and how fast it's going sideways
+function flyAt(D) { const F = D.fly, a = rangeT * F.w + D.ph; return [D.x + Math.sin(a) * F.rx, F.h + Math.sin(a * 2 + 1) * F.h * .16 - 1.25 * rangeK, D.z + Math.cos(a) * F.rz, Math.cos(a) * F.rx * F.w]; }
+const dummyLift = D => D.fly || D.kind === 'slide' ? 0 : Math.max(0, 1.25 * (1 - rangeK)); // a small one hangs on its post at chest height
+function dummySize(b) { const k = rangeK; b.scale = k; b.g.scale.setScalar(k); b.bar.scale.set(.85 / k, .2 / k, 1); b.bar.position.y = 1.95 + .25 / k; }
+function rangeSize(k) {
+  rangeK = k; try { localStorage.setItem('voxelstrike-rangesize', k); } catch {}
+  for (const D of rangeDummies) if (D.b && !D.b.dead) dummySize(D.b);
 }
 function dummyRec(kind) {
   const armor = kind === 'armor' ? 4 : 0;
@@ -50,14 +76,15 @@ function dummyBar(b) { // health (and armor) over its head
 }
 function spawnDummy(D) {
   const b = makeBot(dummyRec(D.kind), { x: D.x, z: D.z, yaw: 0 });
-  b.dummy = D; D.b = b; b.tag.visible = false; if (b.gunM) b.gunM.visible = false; b.g.position.y = groundAt(D.x, D.z, .35, .5); // on its base
+  b.dummy = D; D.b = b; b.tag.visible = false; if (b.gunM) b.gunM.visible = false;
+  if (D.fly) { const [x, y, z] = flyAt(D); b.g.position.set(x, y, z); } else b.g.position.y = (D.gy = groundAt(D.x, D.z, .35, .5)) + dummyLift(D); // under its drone, or on its base
   b.mats[0].map = dummySkinTex();
   b.aim.rotation.set(0, 0, 0); b.armR.rotation.set(0, 0, -1.3); b.armL.rotation.set(0, 0, 1.3); b.headPiv.rotation.set(.08, 0, 0); // arms out, like it's tied to its post
   const c = b.barC = document.createElement('canvas'); c.width = 34; c.height = 8;
   const t = new THREE.CanvasTexture(c); t.magFilter = THREE.NearestFilter; t.colorSpace = THREE.SRGBColorSpace;
   b.bar = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthWrite: false })); b.bar.scale.set(.85, .2, 1); b.bar.position.y = 2.2; b.g.add(b.bar);
-  dummyBar(b);
-  kBits(WIND_MATS, scene, _kv.set(D.x, b.g.position.y + 1, D.z), 8, 1.5, .4, .35, .25); // pops up
+  dummyBar(b); dummySize(b);
+  kBits(WIND_MATS, scene, _kv.set(b.g.position.x, b.g.position.y + rangeK, b.g.position.z), 8, 1.5, .4, .35, .25); // pops up
 }
 // a hit on a dummy: a number where it landed, and the burst so far
 function rangeHit(b, dmg, head, quiet, at) {
@@ -88,15 +115,32 @@ function rangeDown(b) {
   b.dummy.back = 1; rangeBurst && (rangeBurst.kill = true);
   sfx('kill');
 }
+// a drone flies its round with or without a dummy, leaning into its turns, its line's end on the top of the dummy's head wherever that swings
+function droneTick(D, at, b, dt) {
+  const d = D.fly.drone, ds = Math.max(.55, Math.min(1.3, Math.sqrt(rangeK))), lean = -at[3] * .05; // a smaller drone for a smaller dummy, so it never hides it
+  if (b) { b.g.updateMatrixWorld(); b.g.localToWorld(_kv.set(0, 1.88, 0)); } else _kv.set(at[0], at[1] + 1.88 * rangeK, at[2]);
+  d.scale.setScalar(ds); d.rotation.z = lean; d.userData.line.visible = !!b;
+  d.position.set(_kv.x - Math.sin(lean) * .5 * ds, _kv.y + Math.cos(lean) * .5 * ds, _kv.z);
+  for (const r of d.userData.rotors) r.rotation.y += dt * 38;
+}
 function rangeTick(dt) {
   rangeT += dt;
   for (const D of rangeDummies) {
-    const b = D.b;
+    const b = D.b, F = D.fly, up = b && !b.dead, at = F && flyAt(D), k = Math.min(1, dt * 6);
+    if (F && !up) droneTick(D, at, null, dt);
     if (!b) { if ((D.back -= dt) <= 0) spawnDummy(D); continue; }
     if (b.dead) { if (!zombies.includes(b)) D.b = null; continue; }
     if (b.slowT > 0) b.slowT -= dt;
-    stunTick(b, dt, !b.vy); settle(b, dt); botGlow(b, dt);
+    const lift = dummyLift(D);
+    stunTick(b, dt, !b.vy); botGlow(b, dt);
     if (rangeT - D.hitAt > 3 && (b.hp < b.maxHp || b.armor < b.maxArmor)) { b.hp = b.maxHp; b.armor = b.maxArmor; dummyBar(b); } // left alone, it mends
+    if (F) { // back onto its round after a blast, its legs swinging under it
+      const q = b.g.position; q.x += (at[0] - q.x) * k; q.y += (at[1] - q.y) * k; q.z += (at[2] - q.z) * k; b.vy = 0;
+      b.g.rotation.z = -at[3] * .06; b.pivR.rotation.x = Math.sin(rangeT * 2.2 + D.ph) * .18; b.pivL.rotation.x = Math.sin(rangeT * 2.2 + D.ph + 1.3) * .18;
+      droneTick(D, at, b, dt); // once the dummy is where it's going
+      continue;
+    }
+    if (lift) { b.g.position.y += (D.gy + lift - b.g.position.y) * k; b.vy = 0; } else settle(b, dt); // tied up its post, or standing
     const p = b.g.position, hx = D.kind === 'slide' ? D.x + Math.sin(rangeT * D.sp + D.ph) * 2.6 : D.x;
     if (D.kind === 'slide') { const run = Math.cos(rangeT * D.sp + D.ph); b.pivR.rotation.x = Math.sin(rangeT * 9) * .45 * Math.abs(run); b.pivL.rotation.x = -b.pivR.rotation.x; }
     p.x += (hx - p.x) * Math.min(1, dt * (D.kind === 'slide' ? 20 : 3)); p.z += (D.z - p.z) * Math.min(1, dt * 3); // back on its spot after a blast
@@ -107,7 +151,7 @@ function rangeTick(dt) {
   }
   for (const g of slotGun) if (g >= 0 && !BASE[g].inf) reserve[g] = resMax(g); // ammo never runs out
   const B = rangeBurst, dur = B ? B.last - B.t0 : 0;
-  const top = `<div class="place">TARGET RANGE</div><div class="place rgStat">${B ? `${Math.round(B.dmg)} DAMAGE${dur > .25 ? ` IN ${dur.toFixed(1)} S · ${Math.round(B.dmg / dur)} A SECOND` : ''}` : `${TOUCH ? 'PAUSE' : 'ESC'} TO PICK A GUN`}</div>`;
+  const top = `<div class="place">TARGET RANGE</div><div class="place rgStat">${B ? `${Math.round(B.dmg)} DAMAGE${dur > .25 ? ` IN ${dur.toFixed(1)} S · ${Math.round(B.dmg / dur)} A SECOND` : ''}` : `${TOUCH ? 'PAUSE' : 'ESC'} FOR GUNS AND TARGET SIZE`}</div>`;
   if (top !== rangeTop) $('top').innerHTML = rangeTop = top;
 }
 // the rack in the menu: every gun, by slot
@@ -117,13 +161,17 @@ function renderRack() {
   rackCat ??= BASE[cur].cat;
   const list = BASE.map((w, i) => i).filter(i => BASE[i].cat === rackCat && (!BASE[i].season || hasGun(i) || seasonOn(BASE[i].season))).sort((a, b) => listAt(a) - listAt(b)); // a season's guns in their month, or once they're yours
   el.style.display = '';
-  el.innerHTML = `<div class="rkTabs">${CATS.map(([c, n]) => `<button data-rc="${c}"${c === rackCat ? ' class="on"' : ''}>${n}</button>`).join('')}</div>` +
+  const si = RANGE_SIZES.indexOf(rangeK);
+  el.innerHTML = `<div class="rkTabs">${CATS.map(([c, n]) => `<button data-rc="${c}"${c === rackCat ? ' class="on"' : ''}>${n}</button>`).join('')}` +
+    `<span class="rkSize"><b><span class="kb">TARGET </span>SIZE</b><button data-rs="-1"${si ? '' : ' disabled'}>-</button><em>${rangeK * 100}%</em><button data-rs="1"${si < RANGE_SIZES.length - 1 ? '' : ' disabled'}>+</button></span></div>` +
     `<div class="rkList">${list.map(i => { const held = slotGun[slotOf(i)] === i;
       return `<button data-rg="${i}" class="rk${held ? ' on' : ''}${rarCls(BASE[i])}"><img src="${gunPic(i)}" alt=""><b>${BASE[i].name}</b><small>${held ? 'IN HAND' : hasGun(i) ? 'YOURS' : 'TRY IT'}</small></button>`; }).join('')}</div>`;
 }
 $('rack').addEventListener('click', e => {
   const t = e.target.closest('[data-rc]');
   if (t) { e.stopPropagation(); rackCat = t.dataset.rc; renderRack(); sfx('ui'); return; }
+  const sz = e.target.closest('[data-rs]');
+  if (sz) { e.stopPropagation(); const k = RANGE_SIZES[RANGE_SIZES.indexOf(rangeK) + +sz.dataset.rs]; if (k) { rangeSize(k); renderRack(); sfx('ui'); } return; } // smaller or bigger targets, right away
   const b = e.target.closest('[data-rg]');
   if (!b) { e.stopPropagation(); return; }
   rangeTake(+b.dataset.rg); // and on to the menu, which goes back to the range

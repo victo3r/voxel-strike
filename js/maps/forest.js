@@ -8,10 +8,7 @@ startMap('forest', {
 }, () => {
 const M = MAPS.forest, FA = M.half, rnd = seeded(4242);
 const G = 140;
-addGround(G, lam({ map: tex(g => {
-  noise(g, [58, 84, 40], 28);
-  for (let i = 0; i < 9; i++) { g.fillStyle = ['#5a4628', '#6b5430', '#3e5a26'][i % 3]; g.fillRect(Math.random() * 16 | 0, Math.random() * 16 | 0, 2, 1); }
-}, G * 2, G * 2) }));
+addGround(G, lam({ map: groundTex('grass', [58, 84, 40], G * 2, 20, g => { for (let i = 0; i < 60; i++) pxDab(g, [[90, 70, 40], [107, 84, 48], [74, 58, 34]][i % 3], Math.random() * 64 | 0, Math.random() * 64 | 0, 2, 1); }) })); // fallen leaves
 addWall(0, -FA, FA * 2 + .3, .3); addWall(0, FA, FA * 2 + .3, .3);
 addWall(-FA, 0, .3, FA * 2 + .3); addWall(FA, 0, .3, FA * 2 + .3);
 
@@ -21,17 +18,35 @@ const PATHS = [
   [[-70, 7], [-40, 7], [-27, 5], [-17, 1], [-8, 2], [0, 0], [9, -2], [18, 3], [27, -3], [40, -1], [70, -1]],
 ];
 const PW = 3.4;
-const dirtMat = lam({ map: tex(g => { noise(g, [118, 92, 60], 26); g.fillStyle = 'rgba(60,45,25,.5)'; for (let i = 0; i < 6; i++) g.fillRect(Math.random() * 16 | 0, Math.random() * 16 | 0, 1, 1); }), polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-const scaleUV = (geo, su, sv) => { const uv = geo.attributes.uv.array; for (let i = 0; i < uv.length; i += 2) { uv[i] *= su; uv[i + 1] *= sv; } return geo; };
-PATHS.forEach((pts, p) => {
-  for (let i = 0; i < pts.length - 1; i++) {
-    const [ax, az] = pts[i], [bx, bz] = pts[i + 1], dx = bx - ax, dz = bz - az, len = Math.hypot(dx, dz);
-    const m = new THREE.Mesh(scaleUV(new THREE.PlaneGeometry(PW, len), PW / 2.5, len / 2.5), dirtMat);
-    m.rotation.order = 'YXZ'; m.rotation.set(-Math.PI / 2, Math.atan2(-dx, -dz), 0);
-    m.position.set((ax + bx) / 2, .02 + p * .012, (az + bz) / 2); add(m);
-    if (i) { const j = new THREE.Mesh(scaleUV(pxDisc(PW / 2, 14), PW / 2.5, PW / 2.5), dirtMat); j.rotation.x = -Math.PI / 2; j.position.set(ax, .045, az); add(j); }
+// drawn a pixel at a time, square to the world like the ground under them: a ragged edge, and a rim of trodden earth round it
+{
+  const decal = map => lam({ map, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const S = 16, R = PW / 2, runs = [[], []], segs = PATHS.flatMap(pts => pts.slice(1).map((b, i) => [pts[i], b]));
+  const h = (i, j) => { const n = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return n - Math.floor(n); };
+  const soft = (x, z) => { const i = Math.floor(x), j = Math.floor(z), u = x - i, v = z - j; return (h(i, j) * (1 - u) + h(i + 1, j) * u) * (1 - v) + (h(i, j + 1) * (1 - u) + h(i + 1, j + 1) * u) * v; };
+  for (let r = -72 * S; r < 72 * S; r++) {
+    const z = (r + .5) / S, near = segs.filter(([a, b]) => z > Math.min(a[1], b[1]) - R - 1 && z < Math.max(a[1], b[1]) + R + 1); if (!near.length) continue;
+    const c0 = Math.floor((Math.min(...near.map(([a, b]) => Math.min(a[0], b[0]))) - R - 1) * S), c1 = Math.ceil((Math.max(...near.map(([a, b]) => Math.max(a[0], b[0]))) + R + 1) * S);
+    for (let c = c0, was = 0, from = 0; c <= c1; c++) {
+      const x = (c + .5) / S; let d = 9, k = 0;
+      if (c < c1) {
+        for (const [[ax, az], [bx, bz]] of near) { const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))); d = Math.min(d, Math.hypot(x - ax - dx * t, z - az - dz * t)); }
+        const e = R + (soft(x * 1.1, z * 1.1) - .5) * .5 + (h(c, r) - .5) * .1; k = d < e ? 1 : d < e + .1 + soft(x * 2 + 40, z * 2) * .22 ? 2 : 0;
+      }
+      if (k !== was) { if (was) runs[was - 1].push(from / S, c / S, r / S); was = k; from = c; } // a row's run of pixels is one face
+    }
   }
-});
+  runs.forEach((L, k) => {
+    const n = L.length / 3, pos = new Float32Array(n * 12), uv = new Float32Array(n * 8), idx = new Uint32Array(n * 6);
+    for (let i = 0; i < n; i++) {
+      const x0 = L[i * 3], x1 = L[i * 3 + 1], z0 = L[i * 3 + 2], z1 = z0 + 1 / S;
+      [[x0, z0], [x1, z0], [x1, z1], [x0, z1]].forEach(([x, z], q) => { pos.set([x, .02, z], i * 12 + q * 3); uv.set([x, -z], i * 8 + q * 2); });
+      idx.set([i * 4, i * 4 + 2, i * 4 + 1, i * 4, i * 4 + 3, i * 4 + 2], i * 6);
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeVertexNormals();
+    const m = new THREE.Mesh(g, decal(k ? groundTex('dirt', [80, 76, 44], 1, 16) : groundTex('dirt', [118, 92, 60], 1, 24))); m.userData.clear = (x, z) => pathDist(x, z) < R + .15; add(m); // clear: snow keeps off it
+  });
+}
 function pathDist(x, z) {
   let best = Infinity;
   for (const pts of PATHS) for (let i = 0; i < pts.length - 1; i++) {

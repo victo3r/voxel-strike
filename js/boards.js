@@ -53,8 +53,8 @@ function renderBoard() {
   const list = lbErr ? `<p class="lbNote">${lbErr}</p>` : !lbData ? '<p class="lbNote">Loading…</p>'
     : lbData.rows.length ? `<div class="lbList">${head}${lbData.rows.map((r, i, a) => part(r, i, a) + row(r)).join('')}${pin}</div>` : `<p class="lbNote">${wk ? 'Nobody yet this week, be the first' : 'Nobody here yet, be the first'}</p>`;
   const signIn = cg.on ? 'Log in to CrazyGames to get on the board' : 'Sign in to get on the board';
-  const note = !auth ? `<p class="lbNote">${signIn}</p>` : lbData && !lbData.me ? `<p class="lbNote">${co ? 'Play co-op zombie waves to get on the board' : zb ? 'Play zombie waves to get on the board' : 'Play online to get on the board'}</p>` : '';
-  const sub = (co ? 'Co-op zombie waves · best runs' : zb ? 'Zombie waves · best runs' : 'Online matches') + (wk ? ` · the top ${zb ? 3 : 50} win prizes` : '');
+  const note = !auth ? `<p class="lbNote">${signIn}</p>` : lbData && !lbData.me ? `<p class="lbNote">${co ? 'Play co-op zombie waves to get on the board' : zb ? 'Play solo zombie waves to get on the board' : 'Play online to get on the board'}</p>` : '';
+  const sub = (co ? 'Co-op zombie waves · best runs' : zb ? 'Solo zombie waves · best runs' : 'Online matches') + (wk ? ` · the top ${zb ? 3 : 50} win prizes` : '');
   $('lbBox').className = pzOn ? 'wk' : '';
   $('lbBox').innerHTML = `<div class="lbTop"><h1>${ico('trophy')} TOP PLAYERS</h1><div class="lbWhen">${tab('b', 'week', 'THIS WEEK', wk)}${tab('b', 'all', 'ALL TIME', !wk)}</div></div>` +
     `<div class="lbTabs lbBy">${BOARD_BY.map(b => tab('by', b[0], b[1], lbBy === b[0], b[2])).join('')}</div>` +
@@ -141,7 +141,7 @@ function renderCard() {
     K.armor ? `<img class="ai" title="${armorTitle(armorOf(K.armor))}" src="${armorPic(K.armor - 1)}">` : '',
     K.boots ? `<img class="ai" title="${bootOf(K.boots.id).name}" src="${bootPic(K.boots.id, K.boots.st)}">` : '',
   ].join('');
-  const stat = (label, v) => `<div class="cs"><b>${v}</b><span>${label}</span></div>`;
+  const stat = (label, v) => `<div class="cs"><b>${v}</b><span>${label}</span></div>`, run = (label, r) => r ? `<div class="cZom"><span>${label}</span><b>WAVE ${r.wave}</b><small>${lbNum(r.kills)} KILLS</small></div>` : '';
   const top = `<div class="cTop">${cardLive ? '' : `<img class="cSkin ai" src="${safePic(K.look, false)}">`}${avatar(K.look, K.av, 'big')}<div class="cWho"><h1>${esc(c.nick || c.name)}</h1>${(c.nick || c.name).toLowerCase() !== c.name.toLowerCase() ? `<div class="cUser">@${esc(c.name)}</div>` : ''}` +
     `<div class="cLv">LVL ${c.lv} <small>ID #${c.id}</small></div></div></div>`;
   let body;
@@ -155,7 +155,7 @@ function renderCard() {
       `${stat('K/D', (kd => kd >= 100 ? lbNum(Math.round(kd)) : kd.toFixed(2))(s.kills / Math.max(1, s.deaths)))}${stat('ACCURACY', pct(s.hits, s.shots))}${stat('HEADSHOTS', pct(s.heads, s.hits))}</div>` +
       (!cardWeek && fi >= 0 ? `<div class="cFav"><span>FAVORITE GUN</span><img class="ai" src="${gunPic(fi)}"><b>${BASE[fi].name}</b></div>` : '')
       : `<p class="lbNote">${cardWeek ? 'No online matches this week yet' : 'No online matches yet'}</p>`) +
-    (z || zc ? `<div class="cRuns">${z ? `<div class="cZom"><span>BEST ZOMBIE RUN</span><b>WAVE ${z.wave}</b><span>${lbNum(z.kills)} KILLS</span></div>` : ''}${zc ? `<div class="cZom"><span>BEST CO-OP RUN</span><b>WAVE ${zc.wave}</b><span>${lbNum(zc.kills)} KILLS</span></div>` : ''}</div>` : '') +
+    (z || zc ? `<div class="cSec">ZOMBIES</div><div class="cRuns">${run('BEST SOLO RUN', z)}${run('BEST CO-OP RUN', zc)}</div>` : '') +
     `<div class="cSec">LOADOUT</div><div class="cLoad">${K.load.map(i => { const w = BASE[i], sk = K.skins[i]; return `<div class="cg rr${rarCls(w)}"><img class="ai" src="${gunPic(i, sk)}"><b>${w.name}</b><small>${CATS[CAT_I[w.cat]][1]}${sk ? ' · ' + gsName(i, sk).toUpperCase() : ''}</small></div>`; }).join('')}</div>` +
     `<div class="cSec">WEARING</div><div class="cWear">${gear ? `<div class="cGear">${gear}</div>` : '<span class="cNone">NO GEAR</span>'}<span class="cLob">${ico(K.lobby.ic)} ${K.lobby.name}</span></div>`;
   $('cardBox').innerHTML = top + `<div class="cBody">${body}</div>` +

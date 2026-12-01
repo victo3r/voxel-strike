@@ -14,20 +14,27 @@ function startMap(id, def, build) {
 // a map's meshes are made the first time it's played
 function buildMap(m) {
   if (m.built) return m;
-  const was = building; building = m; m.built = true; m.build?.(); if (seasonNow()?.snow && !m.winter) winterMap(m); building = was; // a snowy month dresses every map that isn't a winter one already
+  const was = building; building = m; m.built = true; m.build?.(); trimGrass(m); if (seasonNow()?.snow && !m.winter) winterMap(m); building = was; // a snowy month dresses every map that isn't a winter one already
   return m;
 }
 const add = (...objs) => building.root.add(...objs);
 // footstep sound for a material
 const surf = (m, s) => { m.userData.surf = s; return m; };
+// a box whose picture fits each face (a crate): one to the top, one for every crate's height up the sides
+function fitBox(w, h, d, m) {
+  const geo = new THREE.BoxGeometry(w, h, d), uv = geo.attributes.uv.array, n = Math.max(1, Math.round(h / Math.max(w, d)));
+  for (let i = 0; i < 24; i++) if (i < 8 || i >= 16) uv[i * 2 + 1] *= n;
+  return new THREE.Mesh(geo, m);
+}
 function addBlock(x, z, w, d, h, m) { // solid box, stops bullets
-  const mesh = box(w, h, d, m); mesh.position.set(x, h / 2, z); add(mesh);
+  const mesh = m.userData.fit ? fitBox(w, h, d, m) : box(w, h, d, m); mesh.position.set(x, h / 2, z); add(mesh);
   building.solids.push({ mesh, minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2, top: h, surf: m.userData.surf });
   building.cover.push(mesh);
   return mesh;
 }
 // box with a tiled texture
 function tbox(w, h, d, m, k = 1) {
+  if (m.userData.fit) return fitBox(w, h, d, m);
   const geo = new THREE.BoxGeometry(w, h, d), uv = geo.attributes.uv.array;
   const size = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
   for (let f = 0; f < 6; f++) for (let i = 0; i < 4; i++) { const j = (f * 4 + i) * 2; uv[j] *= size[f][0] / k; uv[j + 1] *= size[f][1] / k; }
@@ -38,6 +45,7 @@ function tbox(w, h, d, m, k = 1) {
 const uvP = new THREE.Vector3(), uvN = new THREE.Vector3(), uvM = new THREE.Matrix3();
 function alignUV(o) {
   const g = o.geometry, P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv, k = o.userData.uvk;
+  for (const mt of [o.material].flat()) if (mt?.map) { const was = mt.map, q = texVar(was); if (q !== was) { mt.map = q; if (mt.emissiveMap === was) mt.emissiveMap = q; } }
   uvM.getNormalMatrix(o.matrixWorld);
   for (let i = 0; i < P.count; i++) {
     uvP.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld); uvN.fromBufferAttribute(N, i).applyMatrix3(uvM);
@@ -176,7 +184,26 @@ function instanced(geo, mat, list) { // [x, y, z, sx, sy, sz, rotY, color]
   add(m); return m;
 }
 const seeThru = t => new THREE.MeshLambertMaterial({ map: t, alphaTest: .3, side: THREE.DoubleSide });
-const leafMat = lam({ map: tex(g => { noise(g, [60, 130, 45], 35); g.fillStyle = 'rgba(0,40,0,.35)'; for (let i = 0; i < 12; i++) g.fillRect(Math.random() * 16 | 0, Math.random() * 16 | 0, 2, 1); }) });
+// leaves: lit ones with the dark of a gap under each, on speckle
+const leafPic = (c, v = 30) => g => {
+  noise(g, c, v); const R = () => Math.random() * 16 | 0, dk = c.map(q => q * .55), lt = [c[0] + 22, c[1] + 30, c[2] + 12], put = (q, x, y, w, h) => { g.fillStyle = `rgb(${q[0] | 0},${q[1] | 0},${q[2] | 0})`; g.fillRect(x, y, w, h); };
+  for (let i = 0; i < 7; i++) { const x = R(), y = R(); put(lt, x, y, 2, 1); put(dk, x + 1, y + 1, 2, 1); }
+  for (let i = 0; i < 4; i++) put(dk, R(), R(), 1, 2);
+  for (let i = 0; i < 3; i++) put(lt, R(), R(), 1, 1);
+};
+// a leaf block is one cube stretched to its size, so its picture is laid in the shader: by the block's own place and size, 16 px to the metre, a different take every metre
+function leafy(m) {
+  m.map = texVar(m.map);
+  m.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <uv_vertex>', `#include <uv_vertex>
+#ifdef USE_INSTANCING
+	vec3 lfP = position * vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz)) + instanceMatrix[3].xyz;
+#else
+	vec3 lfP = position * vec3(length(modelMatrix[0].xyz), length(modelMatrix[1].xyz), length(modelMatrix[2].xyz)) + modelMatrix[3].xyz;
+#endif
+	vMapUv = (mapTransform * vec3(abs(normal.x) > .5 ? lfP.zy : abs(normal.y) > .5 ? lfP.xz : lfP.xy, 1.)).xy;`); };
+  m.customProgramCacheKey = () => 'leafy'; return m;
+}
+const leafMat = leafy(lam({ map: tex(leafPic([60, 130, 45], 32)) }));
 const barkMat = surf(lam({ map: tex(g => { noise(g, [95, 70, 45], 25); g.fillStyle = 'rgba(0,0,0,.3)'; for (const x of [3, 8, 12]) g.fillRect(x, 0, 1, 16); }) }), 'wood');
 const LEAF_TINTS = [0xffffff, 0xddeecc, 0xc8dca8, 0xeaffd8, 0xb8d098];
 const grassMat = seeThru(tex(g => {
@@ -198,7 +225,28 @@ function grassTufts(tufts) {
   detail(instanced(grassGeo, grassMat, tufts));
   detail(instanced(grassGeo, grassMat, tufts.map(t => { const u = [...t]; u[6] += Math.PI / 2; return u; })));
 }
-const crate1 = surf(crateMat(1), 'wood'), crate2 = surf(crateMat(2), 'wood');
+// tall grass keeps its feet on the ground: a tuft that would hang out over a drop (a step, a ledge, a pit) is made smaller until all of it stands on ground at its own height, or left out
+function trimGrass(m) {
+  const P = new THREE.Vector3(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), M4 = new THREE.Matrix4(), C = new THREE.Color(), out = { small: 0, gone: 0 };
+  m.root.traverse(o => {
+    if (!o.isInstancedMesh || o.geometry !== grassGeo) return;
+    let n = 0;
+    for (let i = 0; i < o.count; i++) {
+      o.getMatrixAt(i, M4); M4.decompose(P, Q, S);
+      const R = S.x / 2, y = P.y - .06, near = m.solids.filter(s => s.top < 90 && (s.bot ?? -99) <= P.y + .06 && s.maxX > P.x - R && s.minX < P.x + R && s.maxZ > P.z - R && s.minZ < P.z + R);
+      const held = (x, z) => (m.floor ? m.floor(x, z) ?? 0 : 0) >= y || near.some(s => x >= s.minX && x <= s.maxX && z >= s.minZ && z <= s.maxZ && topAt(s, x, z, 0) >= y);
+      const fits = r => { for (let a = 0; a < 8; a++) for (const q of [1, .5]) if (!held(P.x + Math.cos(a * Math.PI / 4) * r * q, P.z + Math.sin(a * Math.PI / 4) * r * q)) return false; return true; }; // round, so both of a tuft's crossed cards get the same answer
+      const k = R > 0 ? [1, .8, .62, .5].find(k => fits(R * k)) : 1;
+      if (!k) { out.gone++; continue; }
+      if (k < 1) { out.small++; S.x *= k; S.y *= k; M4.compose(P, Q, S); }
+      if (o.instanceColor) { o.getColorAt(i, C); o.setColorAt(n, C); }
+      o.setMatrixAt(n++, M4);
+    }
+    if (n < o.count || out.small) { o.count = n; o.instanceMatrix.needsUpdate = true; if (o.instanceColor) o.instanceColor.needsUpdate = true; o.computeBoundingSphere(); }
+  });
+  return m.grassTrim = out;
+}
+const crate1 = surf(crateMat(), 'wood'), crate2 = crate1; // a tall one is the same picture twice up its sides
 const addCrates = list => { for (const [x, z, tall] of list) addBlock(x, z, 1.2, 1.2, tall ? 2.4 : 1.2, tall ? crate2 : crate1); };
 // seeded random, same layout every game
 const seeded = s => () => (s = s * 16807 % 2147483647) / 2147483647;

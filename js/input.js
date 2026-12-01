@@ -45,10 +45,8 @@ let opts = { ...DEFAULT_OPTS };
 try { const o = JSON.parse(localStorage.getItem('voxelstrike-opts')); if (o) for (const k in opts) if (typeof o[k] === typeof opts[k]) opts[k] = o[k]; } catch {}
 opts.aa = opts.aa > 0 ? 1 : 0; // it's off or on now (there was a medium)
 const saveOpts = () => { try { localStorage.setItem('voxelstrike-opts', JSON.stringify(opts)); } catch {} };
-const AA_DESC = ['Off', 'Slows your aim near enemies and nudges it onto them, but fast flicks get no help'];
 function renderOpts() {
   document.querySelectorAll('#aaQ button').forEach(b => b.classList.toggle('sel', +b.dataset.v === opts.aa));
-  $('aaDesc').textContent = AA_DESC[opts.aa];
   $('optToggleAim').checked = opts.toggleAim; $('optWheel').checked = opts.wheel; $('optAuto').checked = opts.auto;
   $('optChat').checked = opts.chat && !cgNoChat(); $('optChat').disabled = cgNoChat(); // follow CrazyGames' chat setting
 }

@@ -118,17 +118,36 @@ function lobCloth(w, h, draw, hang = false, amp = .1) {
   m.customProgramCacheKey = () => 'cloth' + hang + amp;
   return new THREE.Mesh(geo, m);
 }
-// fire: glowing boxes licking up and flickering, never two alike
+// fire: a bright core with a tongue at each corner, each a stack of pixel rows that leaps and sways, pale at the foot and red at the tip; one mesh
+const FLAME_AT = [[0, 0, 4, 13, 1.5, 0xffdc60, 0xff7a18], [2.5, 2.5, 3, 7, .9, 0xffa626, 0xe0380c], [-2.5, 2.5, 3, 5, .9, 0xffa626, 0xe0380c], [2.5, -2.5, 3, 6, .9, 0xffa626, 0xe0380c], [-2.5, -2.5, 3, 8, .9, 0xffa626, 0xe0380c]]; // where (pixels), across, rows high, sway, foot and tip
 function lobFlame(s = 1) {
-  const g = new THREE.Group(), parts = [];
-  for (const [w, h, x, y, z, c] of [[.36, .3, 0, .15, 0, 0xd8300c], [.3, .34, .05, .3, -.03, 0xff6a14], [.22, .3, -.04, .44, .03, 0xff9a1e], [.14, .24, .02, .58, 0, 0xffd04a], [.08, .14, -.02, .72, .01, 0xfff2b0], [.12, .16, -.13, .26, .1, 0xff8a1a]]) {
-    const b = box(w * s, h * s, w * s, new THREE.MeshBasicMaterial({ color: c })); b.position.set(x * s, y * s, z * s); g.add(b); parts.push({ b, x: x * s, y: y * s, p: Math.random() * 6 });
-  }
-  g.userData.tick = t => parts.forEach((q, i) => {
-    const k = 1 + Math.sin(t * (8 + i * 2.7) + q.p) * .16 + Math.sin(t * 21 + i * 1.3) * .07;
-    q.b.scale.set(k, 1 + (k - 1) * 1.8, k); q.b.position.set(q.x + Math.sin(t * 5 + q.p) * .02 * s * i, q.y * (1 + (k - 1) * .6), q.b.position.z); q.b.rotation.y = t * (.8 + i * .5) + q.p;
-  });
-  return g;
+  const u = s / TX, T = new THREE.BoxGeometry(1, 1, 1), tp = T.attributes.position.array, R = 18, n = FLAME_AT.length * R, ix = [];
+  const pos = new Float32Array(n * 72), col = new Float32Array(n * 72), ph = Math.random() * 6, A = new THREE.Color(), B = new THREE.Color();
+  for (let b = 0; b < n; b++) for (const i of T.index.array) ix.push(b * 24 + i);
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.setIndex(ix); T.dispose();
+  const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true })); m.frustumCulled = false;
+  m.userData.tick = t => {
+    FLAME_AT.forEach(([cx, cz, W, H, sw, c0, c1], j) => {
+      const q = ph + j * 1.9, h = H * (1 + .2 * Math.sin(t * 7.3 + q) + .14 * Math.sin(t * 17.1 + q * 2) + .08 * Math.sin(t * 29 + q * 3)); A.set(c0); B.set(c1);
+      for (let k = 0; k < R; k++) {
+        const f = k / h, w = f < 1 ? Math.max(1, Math.round(W * Math.min(1, 1.5 * (1 - f)))) : 0, lean = sw * f * f, o = (j * R + k) * 72; // full width a third of the way up, then to a point
+        const x = Math.round(cx - w / 2 + lean * Math.sin(t * 5.1 - k * .6 + q)) + w / 2, z = Math.round(cz - w / 2 + lean * Math.sin(t * 4.3 - k * .5 + q + 2)) + w / 2, r = A.r + (B.r - A.r) * f, g = A.g + (B.g - A.g) * f, b = A.b + (B.b - A.b) * f;
+        for (let v = 0; v < 72; v += 3) { pos[o + v] = (x + tp[v] * w) * u; pos[o + v + 1] = w ? (k + .5 + tp[v + 1]) * u : 0; pos[o + v + 2] = (z + tp[v + 2] * w) * u; col[o + v] = r; col[o + v + 1] = g; col[o + v + 2] = b; }
+      }
+    });
+    geo.attributes.position.needsUpdate = geo.attributes.color.needsUpdate = true;
+  };
+  m.userData.tick(0); return m;
+}
+// a campfire's makings on the ground at y: ash, a ring of stones, embers, four logs leaning in to the middle (the flame is lobFlame's, two pixels up)
+function lobCamp(solid, glow, x, y, z) {
+  const p = 1 / TX; x = snap(x); z = snap(z);
+  solid.push(...lAt(pxRing(8, 0, y, y + p, { c: 0x2c2624 }), x, 0, z));
+  for (let k = 0; k < 12; k++) { const a = k * .5236 + .2, h = lPick([2, 3, 3]); solid.push({ x: x + Math.cos(a) * 9.5 * p, y: y + h * p / 2, z: z + Math.sin(a) * 9.5 * p, w: lPick([3, 4]) * p, h: h * p, d: lPick([3, 4]) * p, c: lPick([0x6a7280, 0x5a6270, 0x7a8290, 0x4e5662]) }); }
+  for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (let i = 0; i < 5; i++) solid.push({ x: x + dx * (7 - i * 1.2) * p, y: y + (1 + i * 1.1) * p, z: z + dz * (7 - i * 1.2) * p, w: 2 * p, h: 2 * p, d: 2 * p, c: i > 2 ? 0x30201a : i ? 0x422818 : 0x5a381e }); // charred toward the fire
+  glow.push(...lAt(pxRing(3, 0, y + p, y + 2 * p, { c: 0xff6a1a }), x, 0, z));
+  for (const [i, j, c] of [[-5, 2, 0xff5a14], [4, -4, 0xffb040], [5, 3, 0xff5a14], [-3, -5, 0xffb040], [1, 5, 0xff7a1e], [-5, -2, 0xff7a1e]]) glow.push({ x: x + (i + .5) * p, y: y + 1.5 * p, z: z + (j + .5) * p, w: p, h: p, d: p, c });
+  return [x, y + 2 * p, z];
 }
 // bits thrown up that fall back and fade: lava bombs, sparks, fireworks (size in metres)
 const BIT_VS = `uniform float k, sz; attribute vec4 c; varying vec4 vC;
@@ -506,17 +525,23 @@ LOBBY_MAKE.aurora = () => {
       { x, y, z: cf + 1.5 * p, w: 13 * p, h: p, d: p, c: F }, { x, y, z: cf + 1.5 * p, w: p, h: 11 * p, d: p, c: F }, { x, y: y - 7 * p, z: cf + 1.5 * p, w: 17 * p, h: p, d: 3 * p, c: 0xe8f0ff });
   }
   things.push({ x: C[0], y: .95, z: cf + .03, w: .875, h: 1.9, d: .0625, c: 0x4a2c18 });
-  for (let k = 0; k < 4; k++) { const a = k * 1.57 + .4; things.push({ x: F[0] + Math.cos(a) * .3, y: .125, z: F[1] + Math.sin(a) * .3, w: .875, h: .1875, d: .1875, r: -a, c: 0x4a2c18 }); }
-  for (let k = 0; k < 8; k++) { const a = k * .785; things.push({ x: F[0] + Math.cos(a) * .7, y: .1, z: F[1] + Math.sin(a) * .7, w: .25, h: .2, d: .25, r: -a, c: 0x6a7280 }); }
+  const pb = (x0, x1, y0, y1, z0, z1, c) => ({ x: (x0 + x1) / 2 * p, y: (y0 + y1) / 2 * p, z: (z0 + z1) / 2 * p, w: (x1 - x0) * p, h: (y1 - y0) * p, d: (z1 - z0) * p, c }); // a box by its pixels
+  const FA = lobCamp(things, warm, F[0], 0, F[1]), SB = [FA[0] + 1.5, FA[2] - 1.125], FX = [FA[0] - 1.375, FA[2] + .1875]; // the fire, the chopping block, the fox
+  things.push({ x: FA[0], y: .15625, z: FA[2] - 1.375, w: 1.5, h: .3125, d: .3125, c: 0x6a4628 }, { x: FA[0] + .1875, y: .34375, z: FA[2] - 1.375, w: .875, h: .0625, d: .1875, c: 0xe8f0ff }); // a log to sit on, snow along it
+  for (const e of [-1, 1]) things.push({ x: FA[0] + e * .78125, y: .15625, z: FA[2] - 1.375, w: .0625, h: .3125, d: .3125, c: 0xc8a070 });
+  things.push(...lAt([...pxRing(5, 0, 0, .375, { c: 0x6a4628 }), ...pxRing(5, 0, .375, .4375, { c: 0xc8a070 }), pb(-2, 1, 7, 10, 0, 1, 0x8a929c), ...[0, 1, 2, 3, 4].map(i => pb(i, i + 1, 9 + i * 2, 11 + i * 2, 0, 1, 0x8a6a42))], SB[0], 0, SB[1])); // the axe left in it
+  const FW = 0xf2f5fb, FS = 0xcdd6e6, FD = 0x26262c; // an arctic fox sitting by the fire, its tail round its feet; its head turns
+  things.push(...lAt([pb(-4, 1, 0, 4, -2, 2, FW), pb(1, 3, 0, 5, -2, 2, FW), pb(3, 4, 0, 1, -2, -1, FS), pb(3, 4, 0, 1, 1, 2, FS), pb(-4, 2, 0, 3, 2, 5, FS), pb(2, 4, 0, 2, 2, 5, FW)], FX[0], 0, FX[1]));
+  const foxHead = put(pxBoxes([pb(-2, 3, 0, 4, -2, 2, FW), ...[[-3, -2], [2, 3]].flatMap(([a, b]) => [pb(-2, 2, 0, 4, a, b, FW), pb(2, 3, 0, 2, a, b, FW), pb(2, 3, 3, 4, a, b, FW), pb(2, 3, 2, 3, a, b, FD), pb(-1, 1, 4, 6, a < 0 ? -3 : 1, a < 0 ? -1 : 3, FW), pb(-1, 0, 6, 7, a, b, FS)]),
+    pb(3, 5, 0, 2, -1, 1, FW), pb(5, 6, 1, 2, -1, 1, FD)], solidM())); // round its neck: the eyes are the corner pixels of its face, seen from the side and the front
+  foxHead.position.set(FX[0] + 2 * p, 4 * p, FX[1]);
+  for (let k = 0; k < 18; k++) { const n = 2 + (Math.random() * 4 | 0); things.push({ x: C[0] + snap(lr(-2.5, 2.5)) + p / 2, y: 2.5 - n * p / 2, z: C[1] + (CD + .75) / 2 - 1.5 * p, w: p, h: n * p, d: p, c: 0xcfe4ff }); } // icicles along the eave
   things.push({ x: SM[0] - .1, y: 2.05, z: SM[1] + .3, w: .0625, h: .0625, d: .0625, c: 0x111111 }, { x: SM[0] + .1, y: 2.05, z: SM[1] + .3, w: .0625, h: .0625, d: .0625, c: 0x111111 }, { x: SM[0], y: 1.97, z: SM[1] + .42, w: .0625, h: .0625, d: .25, c: 0xff8a2a },
     { x: SM[0], y: 1.75, z: SM[1], w: .625, h: .125, d: .625, c: 0xc8303a }, { x: SM[0] - .55, y: 1.35, z: SM[1], w: .6, h: .0625, d: .0625, r: .5, c: 0x4a2c18 }, { x: SM[0] + .55, y: 1.35, z: SM[1], w: .6, h: .0625, d: .0625, r: -.5, c: 0x4a2c18 },
     { x: SM[0], y: 1.45, z: SM[1] + .43, w: .0625, h: .0625, d: .0625, c: 0x111111 }, { x: SM[0], y: 1.2, z: SM[1] + .45, w: .0625, h: .0625, d: .0625, c: 0x111111 });
   for (const [k, rr] of [[7, 7], [8, 7], [9, 7], [10, 6], [11, 5]]) things.push({ x: SM[0] + .125, y: (15.5 + k) / TX, z: snap(SM[1]) + (rr + .5) / TX, w: .125, h: 1 / TX, d: 1 / TX, c: 0xc8303a }); // the scarf's end, down his front
-  const LP = [-2.375, -1.25]; // the lantern on its post beside you: glass between four corner posts, plates under and over it, a cap, all square on the post
-  things.push({ x: LP[0], y: 1.5, z: LP[1], w: .125, h: 3, d: .125, c: 0x2a2a30 });
-  for (const [y, w] of [[3.03125, 6], [3.40625, 6], [3.46875, 4], [3.53125, 2]]) things.push({ x: LP[0], y, z: LP[1], w: w * p, h: p, d: w * p, c: 0x2a2a30 });
-  for (const ox of [-2.5, 2.5]) for (const oz of [-2.5, 2.5]) things.push({ x: LP[0] + ox * p, y: 3.21875, z: LP[1] + oz * p, w: p, h: 5 * p, d: p, c: 0x2a2a30 });
-  warm.push({ x: LP[0], y: 3.21875, z: LP[1], w: 4 * p, h: 5 * p, d: 4 * p, c: 0xffd27a });
+  const LP = [-2.375, -1.25]; // the lantern on its post beside you
+  things.push({ x: LP[0], y: 1.5, z: LP[1], w: .125, h: 3, d: .125, c: 0x2a2a30 }); lobLantern(things, warm, LP[0], 3, LP[1], { n: 6, c: 0x2a2a30 });
   const man = [];
   for (const [r, y0] of [[9, 0], [7, .95], [5, 1.7]]) for (let k = 0; k < 2 * r; k++) { const yy = y0 + k / TX, z = (k - r + .5) / r, rr = Math.round(r * Math.sqrt(Math.max(0, 1 - z * z))); if (rr > 0) man.push(...lAt(pxRing(rr, 0, yy, yy + 1 / TX), SM[0], 0, SM[1])); }
   for (let k = 0; k < 14; k++) { const z = -18.5 - k * .625, sn = Math.random() < .55; things.push({ x: 6.5, y: .3125, z, w: 1.75, h: .125, d: .5, c: lPick([0x7a5232, 0x6a4628, 0x86603a]) }); if (sn) things.push({ x: 6.5 + lr(-.3, .3), y: .40625, z, w: lr(.6, 1.2), h: .0625, d: .4375, c: 0xe8f0ff }); } // the jetty
@@ -528,7 +553,14 @@ LOBBY_MAKE.aurora = () => {
   things.push({ x: C[0] + 2.62, y: 1.59, z: C[1] + .2, w: .75, h: .0625, d: 2.3, c: 0xe8f0ff });
   put(pxBoxes(man, snowM)); put(pxBoxes(things, solidM())); put(pxBoxes(warm, glowM()));
   for (const [x, z, r, h] of [[-13.5, -20.5, 10, .5], [12.5, -19, 8, .375], [3.2, -20.8, 6, .25], [-2.5, -21.6, 7, .3125], [15, -9, 9, .4375]]) { put(pxBoxes(lAt(pxBlob(lumpy(r, .18, [x, z, r]), -.25, h), x, 0, z), rockM)); put(pxBoxes(lAt(pxBlob(lumpy(r - 1.5, .2, [z, x, r]), h, h + .125), x, 0, z), snowM)); }
-  const fire = put(lobFlame(.9)); fire.position.set(F[0], .2, F[1]);
+  const fire = put(lobFlame(1.25)); fire.position.set(...FA);
+  // reindeer crossing the ice in twos and threes, stopping to stand a while: pictures two pixels a cell, in stride and with their legs under them
+  const DEER = [['...........A..A.', '...........A.AA.', '............AA..', '............BBD.', '...........WBBDD', '..........WWB...', '.WBBBBBBBBWW....', 'WBBBBBBBBBBW....', '.BBBBBBBBBBW....', '.BBWWWWWWBB.....', '.D.D....D.D.....', 'D..D....D..D....', 'D...D..D...D....'],
+    ['...........A..A.', '...........A.AA.', '............AA..', '............BBD.', '...........WBBDD', '..........WWB...', '.WBBBBBBBBWW....', 'WBBBBBBBBBBW....', '.BBBBBBBBBBW....', '.BBWWWWWWBB.....', '.D.D....D.D.....', '..DD.....DD.....', '..DD.....DD.....']];
+  const deerM = solidM(), deer = [[0, -40, 0], [-2.9, -39.2, 1], [-5.6, -41, 0], [-40, -50, 1], [-43.2, -51, 0]].map(([dx, z, k]) => ({ dx, q: lr(0, 6), fr: DEER.map(rows => {
+    const m = put(pxBoxes(pxPic(rows.map(r => r.replace(/\./g, ' ')), [{ A: 0xd8c8a8, B: 0x8a705a, W: 0xe6dccc, D: 0x4a3a30 }, { A: 0xcfc0a0, B: 0x74604e, W: 0xd8cebc, D: 0x40322a }][k]).map(b => ({ ...b, x: b.x * 2, y: b.y * 2, w: b.w * 2, h: b.h * 2, d: .25 })), deerM));
+    m.position.set(0, .06 + 13 / TX, z); m.visible = false; return m;
+  }) }));
   // snowy pines all round the lake, none near you, short ones on the far shore so the lights show over them
   const trunks = [], boughs = [], caps = [], spots = [];
   const pine = (x, z, s) => {
@@ -555,20 +587,29 @@ LOBBY_MAKE.aurora = () => {
   const flakes = add(lobbyMotes({ n: 70, box: [-12, 12, -1, 9, -18, 6], rise: [.6, -10, .3], sway: .5, size: [.03, .05], speed: [.03, .06], colors: [0xffffff, 0xe8f0ff], add: false, a: .85 }));
   const smoke = put(lobbyMotes({ n: 18, box: [C[0] + 1.3, C[0] + 1.5, 4.6, 4.8, C[1] - .7, C[1] - .5], rise: [1.6, 3.5, -.6], sway: .3, size: [.25, .4], speed: [.1, .14], colors: [0x8a94a8, 0x6a7488], add: false, a: .35, grow: 1, fade: 1 }));
   const sparks = put(lobbyMotes({ n: 16, box: [F[0] - .2, F[0] + .2, .4, .6, F[1] - .2, F[1] + .2], rise: [0, 2.2, 0], sway: .2, size: [.05, .08], speed: [.4, .7], colors: [0xffb040, 0xffe08a] }));
+  const glints = add(lobbyMotes({ n: 60, place: () => [lr(-16, 16), GY + .04, lr(-20, 3)], rise: [0, 0, 0], sway: 0, size: [.03, .05], speed: [.12, .35], colors: [0xffffff, 0xcfe8ff, 0xb0ffe0], fade: 2 }));
   const lights = [[0xffb060, 4, 7, LP[0], 3.2, LP[1] + .3], [0xff9440, 6, 9, F[0], 1, F[1] + .4]].map(([c, i, d, x, y, z]) => { const l = put(new THREE.PointLight(c, i, d)); l.position.set(x, y, z); return l; });
   const shoot = add(box(.25, .25, 12, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })));
-  let flare = 0, sh = null;
+  const lit = litOf([0x6a88d8, 0xb8cce8, 0xc0d0ff, 0x50ffb0, 0xa8c0f0], [.6, .85, 1.5, .5], [5, 7, 6]), c2 = curt.map(c => new THREE.Color(c[1]));
+  let flare = 0, sh = null, surge = 9, nextSurge = lr(8, 14), nextStar = lr(5, 10), herd = lr(-20, 10), walk = lr(10, 18), look = 0, lookT = lr(3, 6);
   return {
-    g, sky: null, fog,
-    lit: litOf([0x6a88d8, 0xb8cce8, 0xc0d0ff, 0x50ffb0, 0xa8c0f0], [.6, .85, 1.5, .5], [5, 7, 6]),
-    hey() { flare = 1; sh = { t: 0, x: -70, y: 40, z: -190 }; },
+    g, sky: null, fog, lit,
+    hey() { flare = 1; sh = { t: 0, x: -70, y: 40, z: -190, d: 1, v: 140, dy: 24 }; },
     tick(dt, t) {
-      lobbyClock(t); [stars, flakes, smoke, sparks].forEach(motesQ);
-      flare = Math.max(0, flare - dt * .25);
-      aur.forEach((m, i) => m.material.uniforms.a.value = curt[i][2] * (.85 + .15 * Math.sin(t * .3 + i * 2) + flare * 1.2));
-      sheen.material.uniforms.a.value = .25 * (1 + flare);
+      lobbyClock(t); [stars, flakes, smoke, sparks, glints].forEach(motesQ);
+      flare = Math.max(0, flare - dt * .25); surge += dt; if ((nextSurge -= dt) < 0) { surge = 0; nextSurge = lr(24, 42); } // every so often the lights swell for a few seconds
+      const up = flare + (surge < 8 ? .55 * Math.sin(surge / 8 * Math.PI) ** 2 : 0);
+      aur.forEach((m, i) => { m.material.uniforms.a.value = curt[i][2] * (.85 + .15 * Math.sin(t * .3 + i * 2) + up * 1.2); m.material.uniforms.c2.value.copy(c2[i]).offsetHSL(.05 * Math.sin(t * .09 + i * 1.7), 0, 0); });
+      sheen.material.uniforms.a.value = .25 * (1 + up);
+      lit.c[3].setHSL(.43 + .05 * Math.sin(t * .13), 1, .66); lit.i[2] = 1.5 + .2 * Math.sin(t * .3) + up * .9; // their light on you and the snow, drifting green to teal
       fire.userData.tick(t); lights[0].intensity = 4 + Math.sin(t * 3.7) * .2; lights[1].intensity = 6 + Math.sin(t * 9) * .6 + Math.sin(t * 23) * .3;
-      if (sh) { sh.t += dt; const k = sh.t / 1.1; shoot.position.set(sh.x + k * 140, sh.y - k * 24, sh.z); shoot.rotation.set(0, Math.PI / 2, .17); shoot.material.opacity = Math.sin(Math.min(1, k) * Math.PI) * .9; if (k > 1) { sh = null; shoot.material.opacity = 0; } }
+      if (!sh && (nextStar -= dt) < 0) { const d = lPick([-1, 1]); sh = { t: 0, x: lr(-50, 50) - d * 50, y: lr(22, 32), z: -190, d, v: 100, dy: 18 }; nextStar = lr(9, 20); }
+      if (sh) { sh.t += dt; const k = sh.t / 1.1; shoot.position.set(sh.x + k * sh.v * sh.d, sh.y - k * sh.dy, sh.z); shoot.rotation.set(0, Math.PI / 2, .17 * sh.d); shoot.material.opacity = Math.sin(Math.min(1, k) * Math.PI) * .9; if (k > 1) { sh = null; shoot.material.opacity = 0; } }
+      if ((walk -= dt) < -6) walk = lr(16, 26); // the herd walks a while, then stands a while
+      if (walk > 0) herd += dt * .55;
+      for (const D of deer) { const f = walk > 0 ? Math.floor(t * 2.4 + D.q) & 1 : 1, x = ((herd + D.dx) % 88 + 132) % 88 - 44; D.fr.forEach((m, i) => { m.visible = i === f; m.position.x = x; }); }
+      if ((lookT -= dt) < 0) { look = look ? 0 : -1.15; lookT = look ? lr(2, 4) : lr(6, 13); } // the fox looks round at you now and then
+      foxHead.rotation.y += (look - foxHead.rotation.y) * (1 - Math.exp(-dt * 5));
     },
   };
 };
@@ -752,22 +793,21 @@ LOBBY_MAKE.canyon = () => {
   const bush = [];
   for (let i = 0; i < 70; i++) { const z = lr(-190, -24), x = xc(z) + lPick([-1, 1]) * lr(4.5, 24), r = 5 + Math.random() * 6 | 0; bush.push(...lAt(pxBlob(lumpy(r, .3, [i, 2 * i, 3]), GY, GY + r / 16), x, 0, z).map(b => ({ ...b, c: lPick([0x6a7a58, 0x5a6a4a, 0x7a8a66]) }))); }
   // on your hoodoo: a dead juniper with a lantern hanging from it, a bleached skull, stones
-  const stuff = [], warm = [], W = 0x5e4c3a, B = 0xe8dcc4, [T0, T1] = [-2.1, -1.55], LP = [T0 + .72, 1.86, T1], S = [1.75, -1.85];
+  const stuff = [], warm = [], W = 0x5e4c3a, B = 0xe8dcc4, [T0, T1] = [-2.1, -1.55], S = [1.75, -1.85];
   const limb = (pts, w) => { for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / (w * .7)); for (let k = 0; k <= n; k++) stuff.push({ x: a[0] + (b[0] - a[0]) * k / n, y: a[1] + (b[1] - a[1]) * k / n, z: a[2] + (b[2] - a[2]) * k / n, w, h: w, d: w, c: W }); } };
   limb([[T0, .6, T1], [T0 + .06, 1.2, T1], [T0 + .16, 1.7, T1 + .05], [T0 + .32, 2.02, T1]], .25);
   limb([[T0 + .32, 2.02, T1], [T0 + .52, 2.26, T1], [T0 + .76, 2.3, T1]], .125); limb([[T0 + .52, 2.26, T1], [T0 + .58, 2.6, T1 + .05]], .0625);
   limb([[T0 + .14, 1.72, T1], [T0 - .14, 2.1, T1 - .1], [T0 - .3, 2.5, T1 - .1], [T0 - .24, 2.78, T1 - .15]], .125); limb([[T0 - .14, 2.1, T1 - .1], [T0 - .46, 2.22, T1]], .0625);
   limb([[T0 - .35, .56, T1 + .12], [T0 + .3, .56, T1 - .12]], .125);
-  stuff.push({ x: LP[0], y: LP[1] + .3, z: LP[2], w: .0625, h: .2, d: .0625, c: 0x2a2a2a }, { x: LP[0], y: LP[1] + .16, z: LP[2], w: .25, h: .0625, d: .25, c: 0x2a2a2a }, { x: LP[0], y: LP[1] - .16, z: LP[2], w: .25, h: .0625, d: .25, c: 0x2a2a2a });
-  warm.push({ x: LP[0], y: LP[1], z: LP[2], w: .1875, h: .25, d: .1875, c: 0xffd27a });
+  const LP = lobLantern(stuff, warm, T0 + .72, 1.6875, T1, { n: 5, gh: 4 }); // five pixels square, hung from the branch by its cap
+  stuff.push({ x: LP[0], y: (LP.top + 2.25) / 2, z: LP[2], w: .0625, h: 2.25 - LP.top, d: .0625, c: 0x2a2a2a });
   stuff.push({ x: S[0], y: .62, z: S[1], w: .3125, h: .25, d: .25, c: B }, { x: S[0], y: .58, z: S[1] + .22, w: .1875, h: .1875, d: .25, c: B }, { x: S[0], y: .72, z: S[1] - .05, w: .75, h: .0625, d: .0625, c: B }, { x: S[0] - .375, y: .8, z: S[1] - .05, w: .0625, h: .1875, d: .0625, c: B },
     { x: S[0] + .375, y: .8, z: S[1] - .05, w: .0625, h: .1875, d: .0625, c: B }, { x: S[0] - .08, y: .66, z: S[1] + .13, w: .0625, h: .0625, d: .0625, c: 0x2a2018 }, { x: S[0] + .08, y: .66, z: S[1] + .13, w: .0625, h: .0625, d: .0625, c: 0x2a2018 });
   for (const [x, z, s] of [[-2.4, .4, .25], [-2.2, .75, .1875], [2.3, .2, .3125], [2.05, .65, .1875], [.6, -2.4, .25], [-.9, -2.3, .1875]]) stuff.push({ x, y: .5 + s / 2, z, w: s * 1.25, h: s, d: s, c: lPick([0x8a5a40, 0x9a6a4a, 0x7a4e38]) });
   // a camp down by the river: a tent and a fire
   const CF = [xc(-110) - 4, -110];
   for (let k = 0; k < 6; k++) stuff.push({ x: CF[0] - 2.6, y: GY + .15 + k * .25, z: CF[1] - 1.2, w: 2 - k * .33, h: .25, d: 2.4, c: k % 2 ? 0xc89a62 : 0xb88a56 });
-  for (let k = 0; k < 6; k++) { const a = k * 1.05; stuff.push({ x: CF[0] + Math.cos(a) * .55, y: GY + .1, z: CF[1] + Math.sin(a) * .55, w: .3, h: .2, d: .3, r: -a, c: 0x5a5a60 }); }
-  warm.push({ x: CF[0], y: GY + .25, z: CF[1], w: .5, h: .3, d: .5, c: 0xff8a2a }, { x: CF[0], y: GY + .55, z: CF[1], w: .25, h: .4, d: .25, c: 0xffd27a });
+  const camp = add(lobFlame(1.75)); camp.position.set(...lobCamp(stuff, warm, CF[0], GY, CF[1]));
   add(pxBoxes([...bush, ...stuff], solidM())); add(pxBoxes(warm, glowM()));
   const fireGlow = add(glowSpr(0xff9a40, .8)); fireGlow.scale.setScalar(5); fireGlow.position.set(CF[0], GY + .7, CF[1]);
   const lampGlow = add(glowSpr(0xffc070, .5)); lampGlow.scale.setScalar(1.2); lampGlow.position.set(...LP);
@@ -803,7 +843,7 @@ LOBBY_MAKE.canyon = () => {
       if ((nextHowl -= dt) < 0) { howl = 2.6; nextHowl = lr(14, 24); }
       howl = Math.max(0, howl - dt); howlM.visible = howl > 0; sit.visible = !howlM.visible;
       const fl = Math.sin(t * 9) * .5 + Math.sin(t * 23) * .3;
-      lights[0].intensity = 3.5 + Math.sin(t * 3.7) * .2; lights[1].intensity = 9 + fl * 1.5; fireGlow.material.opacity = .75 + fl * .1;
+      camp.userData.tick(t); lights[0].intensity = 3.5 + Math.sin(t * 3.7) * .2; lights[1].intensity = 9 + fl * 1.5; fireGlow.material.opacity = .75 + fl * .1;
     },
   };
 };
@@ -884,17 +924,8 @@ LOBBY_MAKE.pirate = () => {
   for (const [x, z, s] of [[-3.6, -12.4, .75], [-4.4, -12.2, .625], [-4, -12.3, .5]]) stuff.push({ x, y: .5 + s / 2 + (s === .5 ? .625 : 0), z, w: s, h: s, d: s, c: 0x9a6a3a });
   for (const [x, z] of [[-.9, -3.3], [-5.4, -6.6]]) for (const [r1, r0, y] of [[7, 3, .5], [6, 2, .5625]]) stuff.push(...lAt(pxRing(r1, r0, y, y + .0625, { c: 0xc8a46a }), x, 0, z));
   stuff.push({ x: CX, y: .55, z: -13.4, w: 1.6, h: .1, d: 1.6, c: 0x5a3a22 }); for (let k = -3; k <= 3; k++) dark.push({ x: CX + k * .22, y: .65625, z: -13.4, w: .0625, h: .0625, d: 1.5, c: 0x3a2a1e }, { x: CX, y: .65625, z: -13.4 + k * .22, w: 1.5, h: .0625, d: .0625, c: 0x3a2a1e }); // a grating
-  // lanterns: one on the mainmast, one on the rail beside you
-  const lantern = (x, y0, z) => { // glass between four corner posts, a base, a stepped cap and a ring; returns the middle of the glass
-    const p = 1 / TX, I = 0x2a2a2a; x = snap(x) + p / 2; z = snap(z) + p / 2; y0 = snap(y0);
-    dark.push({ x, y: y0 + p / 2, z, w: 7 * p, h: p, d: 7 * p, c: I }, { x, y: y0 + 6.5 * p, z, w: 7 * p, h: p, d: 7 * p, c: I }, { x, y: y0 + 7.5 * p, z, w: 5 * p, h: p, d: 5 * p, c: I }, { x, y: y0 + 8.5 * p, z, w: 3 * p, h: p, d: 3 * p, c: I },
-      { x, y: y0 + 9.5 * p, z: z - p, w: p, h: p, d: p, c: I }, { x, y: y0 + 9.5 * p, z: z + p, w: p, h: p, d: p, c: I }, { x, y: y0 + 10.5 * p, z, w: p, h: p, d: 3 * p, c: I });
-    for (const sx of [-3, 3]) for (const sz of [-3, 3]) dark.push({ x: x + sx * p, y: y0 + 3.5 * p, z: z + sz * p, w: p, h: 5 * p, d: p, c: I });
-    warm.push({ x, y: y0 + 3.5 * p, z, w: 7 * p, h: 5 * p, d: 5 * p, c: 0xffd27a }, { x, y: y0 + 3.5 * p, z, w: 5 * p, h: 5 * p, d: 7 * p, c: 0xffd27a });
-    return [x, y0 + 3.5 * p, z];
-  };
   // one hung from an arm on the mainmast, one on a post on the rail beside you
-  const L1 = lantern(CX + .625, 2.0625, MZ[0] + .1), L2 = lantern(CX + hw(-1.5) - .1, 2, -1.5), p1 = 1 / TX;
+  const L1 = lobLantern(dark, warm, CX + .625, 2.0625, MZ[0] + .1, { ring: true }), L2 = lobLantern(dark, warm, CX + hw(-1.5) - .1, 2, -1.5, { ring: true }), p1 = 1 / TX;
   dark.push({ x: (CX + .25 + L1[0] + p1 / 2) / 2, y: L1[1] + 8 * p1, z: L1[2], w: L1[0] + p1 / 2 - CX - .25, h: p1, d: p1, c: 0x2a2a2a }, { x: CX + .25 + p1 / 2, y: L1[1] + 6.5 * p1, z: L1[2], w: p1, h: 4 * p1, d: 3 * p1, c: 0x2a2a2a });
   dark.push({ x: L2[0], y: 1.75 + p1 / 2, z: L2[2], w: 3 * p1, h: p1, d: 3 * p1, c: 0x2a2a2a }, { x: L2[0], y: (1.75 + p1 + 2) / 2, z: L2[2], w: p1, h: 2 - 1.75 - p1, d: p1, c: 0x2a2a2a });
   add(pxBoxes([...trim, ...spar, ...stuff], solidM())); add(pxBoxes(staves, pxMat(staveT))); add(pxBoxes(dark, solidM())); add(pxBoxes(warm, glowM()));

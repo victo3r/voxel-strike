@@ -29,14 +29,14 @@ function zTarget(z) {
 const farFrom = (x, z, d) => Math.hypot(x - P.pos.x, z - P.pos.z) > d && (!net.coop || net.mates().every(m => !m.body || Math.hypot(x - m.pos.x, z - m.pos.z) > d));
 // zombie types (hp is a multiplier on the wave base)
 const ZTYPES = {
-  walker: { hp: 1,   speed: () => Math.min(1.8 + wave * .15, 4.5), scale: 1,    dmg: 10, atk: 1,   coins: 2, shirt: shirtTex },
-  runner: { hp: .45, speed: () => Math.min(3.6 + wave * .12, 5.6), scale: .85,  dmg: 6,  atk: .6,  coins: 3, shirt: runShirtTex },
-  brute:  { hp: 3.5, speed: () => Math.min(1.1 + wave * .04, 2),   scale: 1.45, dmg: 25, atk: 1.5, coins: 8, shirt: bruteShirtTex, tint: 0x9fb08f },
-  exploder: { hp: .6, speed: () => Math.min(2.6 + wave * .08, 4.2), scale: .95, dmg: 30, atk: 1, coins: 4, shirt: boomShirtTex, tint: 0xc8ff90, tank: true },
+  walker: { hp: 1,   speed: () => Math.min(1.8 + wave * .15, 4.5), scale: 1,    dmg: 10, atk: 1,   coins: 2 },
+  runner: { hp: .45, speed: () => Math.min(3.6 + wave * .12, 5.6), scale: .85,  dmg: 6,  atk: .6,  coins: 3 },
+  brute:  { hp: 3.5, speed: () => Math.min(1.1 + wave * .04, 2),   scale: 1.45, dmg: 25, atk: 1.5, coins: 8 },
+  exploder: { hp: .6, speed: () => Math.min(2.6 + wave * .08, 4.2), scale: .95, dmg: 30, atk: 1, coins: 4 },
   // spitters lob acid, the hive boss also summons runners
-  spitter: { hp: .7, speed: () => Math.min(1.9 + wave * .1, 3.8), scale: 1.05, dmg: 12, atk: 1, coins: 5, shirt: spitShirtTex, tint: 0xd8b0ff, spit: true },
-  boss:   { hp: 15,  speed: () => Math.min(2.4 + wave * .05, 3.6), scale: 2.3,  dmg: 30, atk: 1.6, coins: 40, shirt: bossShirtTex, tint: 0xff9a8a, crown: true },
-  hive:   { hp: 12,  speed: () => Math.min(1.7 + wave * .04, 2.8), scale: 2.1,  dmg: 20, atk: 1.6, coins: 50, shirt: hiveShirtTex, tint: 0xc890ff, crown: true, spit: true, hive: true },
+  spitter: { hp: .7, speed: () => Math.min(1.9 + wave * .1, 3.8), scale: 1.05, dmg: 12, atk: 1, coins: 5, spit: true },
+  boss:   { hp: 15,  speed: () => Math.min(2.4 + wave * .05, 3.6), scale: 2.3,  dmg: 30, atk: 1.6, coins: 40, boss: true },
+  hive:   { hp: 12,  speed: () => Math.min(1.7 + wave * .04, 2.8), scale: 2.1,  dmg: 20, atk: 1.6, coins: 50, boss: true, spit: true, hive: true },
 };
 const FUSE = .7, BLAST = 3.5; // exploder fuse and blast radius
 const WIND = .8, CHARGE_T = 1.6, CHARGE_SPD = 12; // boss charge (you run at 6)
@@ -51,33 +51,18 @@ function pickType() { // tougher types show up in later waves
   return 'walker';
 }
 function makeZombie(x, z, type) {
-  const T = ZTYPES[type], tint = T.tint ?? 0xffffff;
-  const skin = lam({ map: skinTex, color: tint }), face = lam({ map: faceTex, color: tint }), shirt = lam({ map: T.shirt }), pants = lam({ map: pantsTex });
-  const g = new THREE.Group(); g.rotation.order = 'YXZ'; g.position.set(x, 0, z); g.scale.setScalar(T.scale);
-  const head = box(.5, .5, .5, [skin, skin, skin, skin, face, skin]); head.position.y = 1.6; head.userData.head = true;
-  const body = box(.5, .7, .3, shirt); body.position.y = 1.0;
-  const armL = box(.18, .18, .65, skin); armL.position.set(-.34, 1.25, .25);
-  const armR = box(.18, .18, .65, skin); armR.position.set(.34, 1.25, .25);
-  const mkLeg = sx => { const piv = new THREE.Group(); piv.position.set(sx, .65, 0); const l = box(.22, .65, .25, pants); l.position.y = -.325; piv.add(l); return [piv, l]; };
-  const [pivL, legL] = mkLeg(-.13), [pivR, legR] = mkLeg(.13);
-  g.add(head, body, armL, armR, pivL, pivR); scene.add(g);
-  const parts = [head, body, armL, armR, legL, legR], mats = [skin, face, shirt, pants];
-  let tankMat = null;
-  if (T.tank) {
-    tankMat = lam({ color: 0xdd2222 });
-    const tank = box(.34, .44, .18, tankMat); tank.position.set(0, 1.05, -.24); g.add(tank); parts.push(tank); mats.push(tankMat);
-  }
-  if (T.crown) {
-    const gold = lam({ color: 0xffcc22, emissive: 0x553300 });
-    const band = box(.56, .12, .56, gold); band.position.y = 1.91; g.add(band);
-    for (const sx of [-.2, 0, .2]) { const sp = box(.1, .16, .1, gold); sp.position.set(sx, 2.05, .23); g.add(sp); }
-  }
+  const T = ZTYPES[type], g = new THREE.Group(); g.rotation.order = 'YXZ'; g.position.set(x, 0, z); g.scale.setScalar(T.scale); scene.add(g);
+  const B = zBody(type, g, T.scale), { parts, mats, tankMat } = B, { pivL, pivR, armL, armR, head } = B.piv;
   const hp = (60 + wave * 18) * T.hp * ZHP * (horde ? .7 : 1); // horde: more zombies, a bit weaker
   const zz = { g, parts, mats, tankMat, pivL, pivR,
     type, hp, maxHp: hp, speed: T.speed(), dmg: Math.round(T.dmg * (1 + wave * .05)), atkRate: T.atk, coins: T.coins, scale: T.scale,
     r: .3 * T.scale, reach: Math.max(1.1, 1.1 * T.scale), t: Math.random() * 6, atk: 0, flash: 0, dead: 0,
     fuse: 0, beepT: 0, chargeT: 2 + Math.random() * 2, charging: 0, wind: 0, stun: 0, glow: 0, cdx: 0, cdz: 0, hitP: false,
-    boss: !!T.crown, spit: !!T.spit, hive: !!T.hive, spitT: 1.5 + Math.random() * 2, windS: 0, sumT: 5 };
+    boss: !!T.boss, spit: !!T.spit, hive: !!T.hive, spitT: 1.5 + Math.random() * 2, windS: 0, sumT: 5 };
+  B.root.onBeforeRender = () => { // its arms go with its legs and its head lolls; arms out when it holds a rock
+    const a = pivL.rotation.x * B.swing, up = zz.rock?.parent ? -1.5 : null;
+    armL.rotation.x = up ?? B.rest[0] - a; armR.rotation.x = up ?? B.rest[1] + a; head.rotation.z = Math.sin(zz.t * .5) * B.loll;
+  };
   zz.parts.forEach(p => p.userData.zombie = zz);
   addOutline(zz);
   zombies.push(zz);
@@ -542,13 +527,13 @@ function zombiesDead() { dead = true; deadT = 0; saveBest(); }
 function zombiesOver() {
   matchOver = true; $('menu').style.display = 'none'; $('banner').style.opacity = 0;
   const co = net.coop || coopRun;
-  $('postSub').textContent = co ? 'CO-OP RUN OVER' : 'ZOMBIE WAVES OVER';
+  $('postSub').textContent = co ? 'CO-OP RUN OVER' : 'SOLO RUN OVER';
   $('postPlace').textContent = `WAVE ${wave}` + (newBest ? ' · NEW BEST!' : '');
   $('postBoard').className = 'lb z';
   const row = (k, v) => `<div class="r"><span>${k}</span><span>${v}</span></div>`, sign = cg.on ? 'Log in to get on the board' : 'Sign in to get on the board';
   if (co) $('postBoard').innerHTML = row('WAVE REACHED', wave) + row('BOSSES DOWN', bossKills) + coopTeam().map(r => `<div class="r"><span style="color:${safeCss(r.css)}"${r.fid ? ` data-fid="${r.fid}"` : r.you && myId() ? ` data-fid="${myId()}"` : ''}>${esc(r.name)}</span><span>${r.kills} kills</span></div>`).join('')
     + (auth ? '' : row('CO-OP BOARD', sign));
-  else $('postBoard').innerHTML = row('WAVE REACHED', wave) + row('KILLS', kills) + row('BOSSES DOWN', bossKills) + row('BEST RUN', `wave ${best.wave} · ${best.kills} kills`)
+  else $('postBoard').innerHTML = row('WAVE REACHED', wave) + row('KILLS', kills) + row('BOSSES DOWN', bossKills) + row('BEST SOLO RUN', `wave ${best.wave} · ${best.kills} kills`)
     + (auth ? '' : row('TOP PLAYERS', sign));
   if (co) { coopRank(); if (typeof frPostButtons === 'function') frPostButtons(); } else zRankRow();
   missionEnd(false); achEnd(false); dailyPlayed(); funnelEnd();

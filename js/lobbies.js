@@ -81,6 +81,17 @@ const lumpy = (base, amp, p) => a => base * (1 + amp * (.5 * Math.sin(3 * a + p[
 function ringsTex(n, draw) { return pxTex(n, n, g => { for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const c = draw(Math.hypot((x + n / 2) % n - n / 2 + .5, (y + n / 2) % n - n / 2 + .5), Math.atan2((y + n / 2) % n - n / 2 + .5, (x + n / 2) % n - n / 2 + .5)); dot(g, rgb(c, (Math.random() - .5) * 14), x, y); } }); }
 const lPick = a => a[Math.random() * a.length | 0];
 const snap = v => Math.round(v * TX) / TX, even = v => Math.max(2, Math.round(v * TX / 2) * 2) / TX; // on the grid; a whole even number of pixels
+// a lantern n pixels square standing on y0: glass flush between four corner posts, a plate under it and a stepped cap over it; gives the middle of its glass
+function lobLantern(dark, warm, x, y0, z, { n = 7, gh = 5, c = 0x2a2a2a, ring = false } = {}) {
+  const p = 1 / TX, o = n % 2 ? p / 2 : 0, r = (n - 1) / 2; x = snap(x) + o; z = snap(z) + o; y0 = snap(y0);
+  let y = y0 + (gh + 1) * p;
+  dark.push({ x, y: y0 + p / 2, z, w: n * p, h: p, d: n * p, c });
+  for (let w = n; w > 1; w -= 2, y += p) dark.push({ x, y: y + p / 2, z, w: w * p, h: p, d: w * p, c });
+  if (ring) dark.push({ x, y: y + p / 2, z: z - p, w: p, h: p, d: p, c }, { x, y: y + p / 2, z: z + p, w: p, h: p, d: p, c }, { x, y: y + 1.5 * p, z, w: p, h: p, d: 3 * p, c });
+  for (const sx of [-r, r]) for (const sz of [-r, r]) dark.push({ x: x + sx * p, y: y0 + (gh / 2 + 1) * p, z: z + sz * p, w: p, h: gh * p, d: p, c });
+  warm.push({ x, y: y0 + (gh / 2 + 1) * p, z, w: n * p, h: gh * p, d: (n - 2) * p, c: 0xffd27a }, { x, y: y0 + (gh / 2 + 1) * p, z, w: (n - 2) * p, h: gh * p, d: n * p, c: 0xffd27a });
+  const at = [x, y0 + (gh / 2 + 1) * p, z]; at.top = y; return at; // top: where its cap ends
+}
 
 // ---- the forest: a clearing at dusk, you on an old tree stump
 const forestG = new THREE.Group(); forestG.visible = false; lobbyScene.add(forestG);
@@ -119,10 +130,7 @@ const fStumpBarkM = pxMat(fStumpBark), fBarkM = pxMat(fBark), fBarkHM = pxMat(fB
 const fFlies = [], fRays = [], fLamps = [];
 {
   const add = o => forestG.add(o);
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), lam({ map: tex(g => {
-    noise(g, [86, 150, 56], 30); g.fillStyle = 'rgba(25,70,20,.35)';
-    for (let i = 0; i < 10; i++) g.fillRect(Math.random() * 16 | 0, Math.random() * 16 | 0, 1, 2);
-  }, 200, 200) }));
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), lam({ map: groundTex('grass', [86, 150, 56], 200) }));
   ground.rotation.x = -Math.PI / 2; add(ground);
   // trees all round, none in the way of the camera
   const OAK = [0xffffff, 0xe2f5d0, 0xcfe8b8, 0xbad9a8], PINE = [0x8fb59a, 0x7fa58c, 0x9cc4a3];
@@ -172,14 +180,14 @@ const fFlies = [], fRays = [], fLamps = [];
     m.position.set(x, 9, z); m.rotation.z = r; fRays.push(m); add(m);
   }
   for (const [x, y, z, r] of [[-3.2, .5, -2.4, .2], [-4.2, .5, -1.5, -.3], [-3.5, 1.5, -2.1, .6], [3.8, .5, -2.8, .4]]) {
-    const c = box(1, 1, 1, crateMat(1)); c.position.set(x, y, z); c.rotation.y = r; add(c);
+    const c = box(1, 1, 1, crateMat()); c.position.set(x, y, z); c.rotation.y = r; add(c);
   }
-  for (const x of [-3.1, 3.1]) { // lamps
-    const post = box(.125, 2.25, .125, lam({ color: 0x2b2f33 })); post.position.set(x, 1.125, -1.8); add(post);
-    const lan = box(.375, .4375, .375, lam({ color: 0xffc66b, emissive: 0xffa53a })); lan.position.set(x, 2.375, -1.8); add(lan);
-    const lid = box(.5, .0625, .5, lam({ color: 0x2b2f33 })); lid.position.set(x, 2.625, -1.8); add(lid);
+  const iron = [], glass = [];
+  for (const x of [-3.125, 3.125]) { // lamps
+    iron.push({ x, y: 1.125, z: -1.8125, w: .125, h: 2.25, d: .125, c: 0x2b2f33 }); lobLantern(iron, glass, x, 2.25, -1.8125, { n: 6, c: 0x2b2f33 });
     const pl = new THREE.PointLight(0xffb45a, 6, 7); pl.position.set(x, 2.3, -1.4); add(pl); fLamps.push(pl);
   }
+  add(pxBoxes(iron, lam({ vertexColors: true }))); add(pxBoxes(glass, new THREE.MeshBasicMaterial({ vertexColors: true })));
   // flowers
   const COLS = [[0xff4d6d, 0xffd23f], [0xffd23f, 0xc0641a], [0xb48cff, 0xfff0a0], [0xffffff, 0xffc82e], [0xff8a3d, 0x7a3a10]];
   const stemM = lam({ color: 0x3f8f3a }), leafM = lam({ color: 0x4fa844 }), mats = new Map(), fm = c => { if (!mats.has(c)) mats.set(c, lam({ color: c })); return mats.get(c); };

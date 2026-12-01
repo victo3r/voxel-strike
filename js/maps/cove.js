@@ -137,7 +137,7 @@ const caveK = new Float64Array(N * N); // light reaching in from the openings
 }
 
 // textures
-const lawn = tex(g => { noise(g, [98, 162, 76], 20); for (let i = 0; i < 6; i++) { g.fillStyle = ['rgba(55,100,35,.5)', 'rgba(180,220,120,.45)'][i % 2]; g.fillRect(Math.random() * 16 | 0, Math.random() * 16 | 0, 1, 2); } });
+const lawn = groundTex('grass', [98, 162, 76], 1, 20);
 const lipOf = (r, gr, b) => tex(g => { // earth with a ragged band of what's on top
   noise(g, [124, 98, 70], 20); g.fillStyle = 'rgba(70,45,25,.4)'; for (let i = 0; i < 6; i++) g.fillRect(Math.random() * 16 | 0, 4 + Math.random() * 12 | 0, 2, 1);
   for (let x = 0; x < 16; x++) { const d = 2 + (Math.random() * 3 | 0); for (let y = 0; y < d; y++) { g.fillStyle = `rgb(${r + (x * 7 + y * 5) % 20},${gr + (x * 3) % 20},${b})`; g.fillRect(x, y, 1, 1); } }
@@ -149,12 +149,12 @@ const rockT = tex(g => {
   g.fillStyle = 'rgba(40,35,30,.4)'; for (let i = 0; i < 6; i++) g.fillRect(Math.random() * 16 | 0, Math.random() * 16 | 0, 1, 2);
   g.fillStyle = 'rgba(210,200,185,.25)'; for (let i = 0; i < 5; i++) g.fillRect(Math.random() * 16 | 0, Math.random() * 16 | 0, 2, 1);
 });
-const sandT = tex(g => { noise(g, [216, 198, 152], 12); g.fillStyle = 'rgba(160,130,90,.35)'; for (let i = 0; i < 6; i++) g.fillRect(Math.random() * 16 | 0, Math.random() * 16 | 0, 1, 1); g.fillStyle = 'rgba(255,250,235,.35)'; for (let i = 0; i < 4; i++) g.fillRect(Math.random() * 16 | 0, Math.random() * 16 | 0, 1, 1); });
+const sandT = groundTex('sand', [216, 198, 152], 1, 13);
 const wetT = tex(g => { noise(g, [176, 154, 114], 12); g.fillStyle = 'rgba(110,85,60,.3)'; for (let y = 2; y < 16; y += 5) g.fillRect(0, y, 16, 1); });
-const drawBed = g => { noise(g, [188, 170, 126], 14); for (let i = 0; i < 7; i++) { g.fillStyle = ['rgba(140,115,80,.45)', 'rgba(230,220,190,.5)'][i % 2]; g.fillRect(Math.random() * 16 | 0, Math.random() * 16 | 0, 1, 1); } };
+const bedOf = m => groundTex('sand', [188, 170, 126], m, 14);
 const caveT = tex(g => { noise(g, [104, 96, 90], 18); g.fillStyle = 'rgba(30,26,24,.45)'; for (let i = 0; i < 9; i++) g.fillRect(Math.random() * 16 | 0, Math.random() * 16 | 0, 2 + (Math.random() * 2 | 0), 1); });
 const gravelT = tex(g => { noise(g, [118, 110, 100], 22); g.fillStyle = 'rgba(40,36,32,.4)'; for (let i = 0; i < 12; i++) g.fillRect(Math.random() * 16 | 0, Math.random() * 16 | 0, 1, 1); });
-const pathT = tex(g => { noise(g, [150, 124, 90], 18); g.fillStyle = 'rgba(95,78,58,.5)'; for (let i = 0; i < 9; i++) g.fillRect(Math.random() * 16 | 0, Math.random() * 16 | 0, 2, 2); });
+const pathT = groundTex('dirt', [150, 124, 90], 1, 18);
 const blockT = tex(g => { noise(g, [156, 150, 140], 12); g.fillStyle = 'rgba(70,64,58,.5)'; g.fillRect(0, 0, 16, 1); g.fillRect(0, 8, 16, 1); g.fillRect(0, 0, 1, 8); g.fillRect(8, 8, 1, 8); });
 
 // meshes made of cell faces
@@ -179,8 +179,8 @@ function cellMesh(quads, mats) {
 }
 // the land: tops, cliffs, cave walls and ceilings, the shallow sea floor, in chunks so shots only check nearby ones
 {
-  const vc = map => lam({ map, vertexColors: true });
-  const mats = [lawn, lipT, dirtT, rockT, sandT, wetT, tex(drawBed), caveT, gravelT, pathT, blockT, pathLipT].map(vc);
+  const vc = map => lam({ map: texVar(map), vertexColors: true });
+  const mats = [lawn, lipT, dirtT, rockT, sandT, wetT, bedOf(1), caveT, gravelT, pathT, blockT, pathLipT].map(vc);
   const TOP = { [SAND]: 4, [GRASS]: 0, [ROCK]: 3, [PATH]: 9, [STEPS]: 10 };
   const SIDE = { [SAND]: 5, [ROCK]: 3, [STEPS]: 10 }, LIP = { [GRASS]: 1, [PATH]: 11 }; // every top's sides: the same stuff, or a lip of it over earth
   const BOT = -SEA_D, CH = 18;
@@ -192,11 +192,11 @@ function cellMesh(quads, mats) {
     return out.filter(([a, b]) => b - a > .01);
   };
   const occ = (x, z, h) => { let n = 0; for (const [a, b] of [[-1, -1], [0, -1], [-1, 0], [0, 0]]) { const i = x + O + a, j = z + O + b; if (inGrid(i, j) && kind[at(i, j)] !== SEA && H[at(i, j)] > h + .01) n++; } return 1 - .14 * n; };
-  const top = (m, x0, z0, y, k, down) => [m, [[x0, y, z0, 0, 1, k ?? occ(x0, z0, y)], [x0 + 1, y, z0, 1, 1, k ?? occ(x0 + 1, z0, y)], [x0 + 1, y, z0 + 1, 1, 0, k ?? occ(x0 + 1, z0 + 1, y)], [x0, y, z0 + 1, 0, 0, k ?? occ(x0, z0 + 1, y)]], [0, down ? -1 : 1, 0]];
+  const top = (m, x0, z0, y, k, down) => [m, [[x0, y, z0, x0, -z0, k ?? occ(x0, z0, y)], [x0 + 1, y, z0, x0 + 1, -z0, k ?? occ(x0 + 1, z0, y)], [x0 + 1, y, z0 + 1, x0 + 1, -z0 - 1, k ?? occ(x0 + 1, z0 + 1, y)], [x0, y, z0 + 1, x0, -z0 - 1, k ?? occ(x0, z0 + 1, y)]], [0, down ? -1 : 1, 0]];
   const face = (quads, m, x0, z0, a, b, y0, y1, k0, k1, lip) => { // one side of a cell from y0 to y1, facing (a, b)
     const ex = a > 0 ? x0 + 1 : x0, ez = b > 0 ? z0 + 1 : z0, v0 = lip ? 1 - (y1 - y0) : y0, v1 = lip ? 1 : y1;
-    quads.push([m, a ? [[ex, y0, z0, 0, v0, k0], [ex, y0, z0 + 1, 1, v0, k0], [ex, y1, z0 + 1, 1, v1, k1], [ex, y1, z0, 0, v1, k1]]
-      : [[x0, y0, ez, 0, v0, k0], [x0 + 1, y0, ez, 1, v0, k0], [x0 + 1, y1, ez, 1, v1, k1], [x0, y1, ez, 0, v1, k1]], [a, 0, b]]);
+    quads.push([m, a ? [[ex, y0, z0, z0, v0, k0], [ex, y0, z0 + 1, z0 + 1, v0, k0], [ex, y1, z0 + 1, z0 + 1, v1, k1], [ex, y1, z0, z0, v1, k1]]
+      : [[x0, y0, ez, x0, v0, k0], [x0 + 1, y0, ez, x0 + 1, v0, k0], [x0 + 1, y1, ez, x0 + 1, v1, k1], [x0, y1, ez, x0, v1, k1]], [a, 0, b]]);
   };
   for (let cj = 0; cj < N; cj += CH) for (let cii = 0; cii < N; cii += CH) {
     const quads = [];
@@ -253,7 +253,7 @@ let foam;
   }) })]);
   foam.renderOrder = 2;
 }
-addGround(220, lam({ map: tex(drawBed, 440, 440) })).position.y = -SEA_D;
+addGround(220, lam({ map: bedOf(440) })).position.y = -SEA_D;
 addWall(0, -CA, CA * 2 + .3, .3); addWall(0, CA, CA * 2 + .3, .3);
 addWall(-CA, 0, .3, CA * 2 + .3); addWall(CA, 0, .3, CA * 2 + .3);
 
@@ -651,7 +651,7 @@ line([-8.6, .95, -14.3], [-14.3, RIDGE + .95, -14.3], ropeMat, .05); // a rope h
 deco(.1, 1, .1, postMat, -8.6, .5, -14.3); deco(.1, 1, .1, postMat, -14.3, RIDGE + .5, -14.3);
 
 // pines on the tops
-const pineMat = lam({ map: tex(g => { noise(g, [52, 104, 58], 26); g.fillStyle = 'rgba(15,40,20,.4)'; for (let i = 0; i < 12; i++) g.fillRect(Math.random() * 16 | 0, Math.random() * 16 | 0, 2, 1); }) });
+const pineMat = leafy(lam({ map: tex(leafPic([52, 104, 58], 26)) }));
 {
   const leaves = [], pines = [], hits = (x, z, r) => building.solids.some(o => x + r > o.minX && x - r < o.maxX && z + r > o.minZ && z - r < o.maxZ);
   for (let tries = 0; pines.length < 24 && tries < 3000; tries++) {

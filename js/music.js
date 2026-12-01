@@ -9,6 +9,9 @@ function setMusicVolume(v) {
 }
 const mtof = m => 440 * 2 ** ((m - 69) / 12);
 
+// the range's tune: its first chords, and the two phrases its parts open with (a step of 32, then the note)
+const RANGE_A = [[33, [57, 61, 64, 66]], [30, [54, 57, 61, 64]], [38, [57, 59, 62, 66]], [40, [57, 59, 62, 64]]];
+const RANGE_T1 = [0, 76, 3, 73, 6, 69, 10, 71, 12, 73, 16, 76, 22, 73, 24, 71, 28, 69], RANGE_T2 = [0, 73, 3, 69, 6, 66, 10, 68, 12, 69, 16, 73, 22, 69, 24, 68, 28, 66];
 // songs for each map
 const SONGS = {
   forest: { // moody, D minor
@@ -106,6 +109,22 @@ const SONGS = {
     kit: { kickD: .13, snare: 196, drive: 1.15, bright: 1.05, room: .4, ride: .9 },
     bass: [[0, 0, 4], [4, 7, 2], [6, 12, 2], [8, 0, 4], [12, 7, 2], [14, 12, 2]],
     keys: true, lead: true, bells: .6, amb: 'wind', hats: .65, reese: .35,
+  },
+  range: { // easy and sunny, A major, with a tune that's written out: parts of eight bars played in the order of form
+    bpm: 150,
+    pad: { cut: 1500, a: 1.1, v: .75 },
+    kit: { kickD: .13, snare: 196, drive: 1.15, bright: 1.05, room: .28, ride: .9 },
+    bass: [[0, 0, 3], [3, 0, 1], [6, 7, 2], [8, 0, 3], [11, 7, 1], [12, 12, 2], [14, 7, 2]],
+    keys: true, amb: 'wind', hats: .75, reese: .2,
+    form: ['a', 'a2', 'b', 'a', 'c', 'a2'],
+    parts: {
+      a: { heat: .3, chords: RANGE_A, tune: [RANGE_T1, RANGE_T2, [0, 78, 3, 76, 6, 74, 10, 69, 12, 71, 16, 74, 20, 76, 24, 78, 28, 76], [0, 76, 3, 74, 6, 71, 10, 69, 12, 71, 16, 76, 24, 71]] },
+      a2: { heat: .45, chords: RANGE_A, tune: [RANGE_T1, RANGE_T2, [0, 78, 2, 76, 4, 78, 6, 81, 10, 78, 12, 76, 16, 74, 20, 76, 24, 74, 28, 69], [0, 71, 4, 74, 8, 76, 12, 78, 16, 76, 22, 74, 24, 76]] }, // the same tune with a new ending
+      b: { heat: .6, voice: 'steel', chords: [[38, [57, 59, 62, 66]], [40, [56, 59, 62, 64]], [37, [56, 59, 61, 64]], [30, [54, 57, 61, 64]]], bass: [[0, 0, 2], [2, 0, 2], [4, 7, 2], [6, 0, 2], [8, 12, 2], [10, 7, 2], [12, 0, 2], [14, 7, 2]], // the lift
+        tune: [[0, 78, 4, 81, 8, 78, 12, 76, 16, 78, 22, 76, 24, 74, 28, 69], [0, 71, 4, 76, 8, 80, 12, 76, 16, 83, 22, 80, 24, 76], [0, 80, 3, 76, 6, 73, 10, 76, 12, 80, 16, 83, 20, 80, 24, 76], [0, 81, 3, 78, 6, 73, 10, 76, 12, 78, 16, 73, 24, 69, 28, 66]] },
+      c: { heat: .25, voice: 'key', chords: [[30, [54, 57, 61, 64]], [38, [57, 59, 62, 66]], [35, [59, 62, 66, 69]], [40, [56, 59, 62, 64]]], bass: [[0, 0, 8], [8, 7, 4], [12, 12, 4]], // a breather, then a run back up
+        tune: [[0, 73, 8, 76, 16, 81, 24, 76], [0, 78, 8, 74, 16, 78, 24, 81], [0, 74, 6, 78, 12, 83, 16, 81, 22, 78, 28, 74], [0, 71, 4, 74, 8, 76, 12, 80, 16, 83, 20, 86, 24, 88]] },
+    },
   },
 };
 const LOBBY_SONGS = ['forest', 'resort', 'roofs', 'yard', 'sky', 'cove', 'graveyard', 'farm', 'ghosttown', 'temple'].map(seasonMap); // this month's maps stand in
@@ -360,6 +379,7 @@ function steelBar(S, t, ch, r, inPh, v) {
   steps.forEach((s, i) => { if (!(inPh === 7 && s >= 12)) steel(S, t + s * st, notes[sh[i % sh.length]], v * (s % 4 ? .8 : 1)); });
   if (inPh === 7) for (let i = 0; i < 6; i++) steel(S, t + (12 + i * .5) * st, notes[4], v * (.55 + i * .07));
 }
+const TUNE_VOICE = { pluck: [pluck, .075], steel: [steel, .085], key: [key, .07] }; // what can play a written tune, and how loud
 function raveStab(S, t, notes, v) {
   const lp = ac.createBiquadFilter(), g = ac.createGain();
   lp.type = 'lowpass'; lp.frequency.setValueAtTime(2600, t); lp.frequency.exponentialRampToValueAtTime(700, t + .15);
@@ -408,6 +428,7 @@ function muSlice(S, t, e) {
 
 // how intense the music should be, 0 to 1 (-1 = no drums)
 function muHeat(S, left) {
+  if (S.kind === 'range') return Math.min(.85, (S.part.heat ?? .3) + (rangeBurst && rangeT - rangeBurst.last < 3 ? .2 : 0)); // the tune's own rise and fall, and a lift while your shots land
   if (S.kind === 'dm') {
     const s = youRec?.streak || 0;
     let I = s >= 10 ? 1 : s >= 5 ? .8 : s >= 3 ? .6 : s >= 2 ? .4 : 0;
@@ -432,6 +453,7 @@ function muBar(S, t) {
     if (S.ended) { S.post = (S.post ?? -1) + 1; stage = S.post < 8 ? 'drop' : 'after'; b = song.bpm + S.post; }
     else if (b < 4) stage = 'intro'; else if (left <= 8) stage = 'build';
   } else if (b < 4) stage = 'intro';
+  const part = S.part = song.form ? song.parts[song.form[(b >> 3) % song.form.length]] : song; // a song with a form plays its parts in turn
   const r = rng(S.seed + b * 7919);
   const I = stage === 'drop' ? 1 : muHeat(S, left);
   S.I = I > S.I ? I : S.I + (Math.max(0, I) - S.I) * .5;
@@ -463,12 +485,12 @@ function muBar(S, t) {
     o.frequency.exponentialRampToValueAtTime(32, t + .9); env(g.gain, t, .005, .3, .7, .45); o.connect(g).connect(S.bass);
   }
 
-  const ch = song.chords[(b >> 1) % song.chords.length], root = ch[0];
+  const ch = part.chords[(b >> 1) % part.chords.length], root = ch[0];
   if (!(b & 1) || S.fresh) pad(S, t, ch[1], S.barDur * (b & 1 ? 1 : 2), song.pad);
   S.fresh = false;
   if (!quiet) {
     if (stage === 'intro') sub(S, t, root, S.barDur * .95, .8, .05);
-    else for (const [s, iv, len] of song.bass) sub(S, t + s * st, root + iv, len * st * .92);
+    else for (const [s, iv, len] of part.bass || song.bass) sub(S, t + s * st, root + iv, len * st * .92);
     if (rz > 0) reese(S, t, root, S.barDur);
   }
   const pr = rng(S.seed + ph * 131);
@@ -478,6 +500,10 @@ function muBar(S, t) {
   }
   if (song.steel && !quiet && stage !== 'intro' && (ph % 2 === 0 || heat > .5)) steelBar(S, t, ch, pr, inPh, .075);
   if (song.bells && stage !== 'intro') for (let s = 0; s < 16; s += 2) jingle(S, t + s * st, .05 * song.bells * (s % 4 ? .6 : 1) * (quiet ? .5 : 1));
+  if (part.tune && !quiet && stage !== 'intro') { // a written tune, two bars to a row
+    const [voice, v] = TUNE_VOICE[part.voice || 'pluck'], row = part.tune[(b >> 1) & 3];
+    for (let i = 0; i < row.length; i += 2) if (row[i] >> 4 === (b & 1)) voice(S, t + (row[i] & 15) * st, row[i + 1], v);
+  }
   if (song.lead && !quiet && stage !== 'intro' && (ph % 2 || heat > .5)) {
     const steps = [[0, 6, 10], [3, 8, 14], [0, 3, 6, 12], [2, 10]][pr() * 4 | 0], idx = steps.map(() => pr() * 4 | 0);
     steps.forEach((s, i) => pluck(S, t + s * st, ch[1][idx[i]] + 12, .07));
@@ -525,5 +551,5 @@ function musicTick() {
     o.nodes.forEach(n => { try { n.stop(); } catch {} }); o.out.disconnect(); o.wet.disconnect(); muOld.splice(i, 1);
   }
   // build drum kits in the lobby so matches start smoothly
-  if (S.kind === 'lobby' && ++muIdle % 30 === 0) { const n = LOBBY_SONGS.find(k => !MU.kits[k]); if (n) muKit(n); }
+  if (S.kind === 'lobby' && ++muIdle % 30 === 0) { const n = [...LOBBY_SONGS, 'range'].find(k => !MU.kits[k]); if (n) muKit(n); }
 }

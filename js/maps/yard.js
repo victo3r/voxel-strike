@@ -8,7 +8,7 @@ startMap('yard', {
 }, () => {
 const YA = 24; // fence line
 const G = 160;
-addGround(G, lam({ map: tex(g => noise(g, [90, 160, 60], 40), G * 2, G * 2) }));
+addGround(G, lam({ map: groundTex('grass', [90, 160, 60], G * 2) }));
 addWall(0, -YA, YA * 2 + .3, .3); addWall(0, YA, YA * 2 + .3, .3);
 addWall(-YA, 0, .3, YA * 2 + .3); addWall(YA, 0, .3, YA * 2 + .3);
 
@@ -46,7 +46,7 @@ gateLeaf(-GATE + .15, -.05); gateLeaf(.05, GATE - .15);
 const lockMat = lam({ color: 0x9a9a9a, emissive: 0x111111 });
 for (const [x, y] of [[-.12, 1.42], [.12, 1.42], [0, 1.5]]) { const c = box(.14, .05, .05, darkMetal); c.position.set(x, y, -YA - .07); add(c); }
 const lock = box(.16, .2, .08, lockMat); lock.position.set(0, 1.3, -YA - .1); add(lock);
-const dirt = new THREE.MeshLambertMaterial({ map: tex(g => noise(g, [135, 105, 70], 30), 3, (G - YA) / 1.5), polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+const dirt = new THREE.MeshLambertMaterial({ map: tex(g => GROUND.dirt(g, [135, 105, 70]), .75, (G - YA) / 6, 64), polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
 const road = new THREE.Mesh(new THREE.PlaneGeometry(4.5, G - YA), dirt); road.rotation.x = -Math.PI / 2; road.position.set(0, .02, -YA - (G - YA) / 2); add(road);
 
 const wood = lam({ map: tex(g => { noise(g, [115, 82, 50], 25); g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(0, 5, 16, 1); g.fillRect(0, 11, 16, 1); }) });

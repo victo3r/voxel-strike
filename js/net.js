@@ -479,8 +479,9 @@ net = (() => {
     }
     if (m.by === pid && m.v !== pid) {
       killGun = mine ?? -1; // counted for the gun that did it, whatever you hold by now
-      killNotice(`KILL${m.head ? ' · HEADSHOT' : ''}`, m.streak, m.head, eventKill(m.head)); hitMarker('kill'); missionKill(m.head, m.streak); seasonKill(m.head, victim?.b?.g.position, m.streak); gsKill(m.head, m.streak); killGun = -1;
-    } else if ((m.assists || []).includes(pid)) toast('+15 ASSIST', '#e8e8e8');
+      killNotice({ pts: killPts(m.streak, m.head), streak: m.streak, head: m.head, ev: eventKill(m.head), victim, tags: killTags(victim) }); hitMarker('kill'); missionKill(m.head, m.streak); seasonKill(m.head, victim?.b?.g.position, m.streak); gsKill(m.head, m.streak); killGun = -1;
+    } else if ((m.assists || []).includes(pid)) assistNotice(victim);
+    if (killer) matchKills++;
     if (m.v === pid) {
       alive = false; readySent = false; respawnAt = m.respawnAt || now() + 3000;
       if (!m.drowned || respawnT <= 0) { P.hp = 0; youDownFx(bodyOf(m.by)); } // drowned too: whoever knocked you in shows
