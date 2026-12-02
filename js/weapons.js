@@ -352,7 +352,7 @@ function makeFlash(size = .1, mat = FLASH_SPR) {
 const vmFlashMats = new Map(), vmFlashMat = m => vmFlashMats.get(m) || vmFlashMats.set(m, Object.assign(m.clone(), { depthTest: false })).get(m); // yours draws over the barrel, which would hide it
 const flashMesh = makeFlash(.12, vmFlashMat(FLASH_SPR));
 flashMesh.renderOrder = 5;
-const flashLight = new THREE.PointLight(0xffcc66, 0, 8); flashLight.layers.enableAll();
+const flashLight = new THREE.PointLight(0xffcc66, 0, 8); flashLight.layers.enableAll(); flashLight.visible = gfxQ().flash; scene.add(flashLight); // in the world, not on the gun: hidden with it, every shader would be rebuilt
 let flashT = 0;
 let gunSpin = null, gunSpinV = 0;
 const SPIN_IDLE = { wisp: 1.6, voidlantern: .9, crystal: 1.3, tisaw: 3, quasar: 1, moonbeam: 1.2 }, spinIdle = i => SPIN_IDLE[BASE[i]?.id] || 0, spinKick = i => spinIdle(i) ? 9 : 30; // magic parts turn on their own with no motor, and only whirl a bit faster when fired
@@ -1882,7 +1882,7 @@ function buildGun() {
   if (gunHand) { gunHand.visible = false; gunHand.userData.q0 = gunHand.quaternion.clone(); }
   for (const o of [gunMag, gunArmL, gunHand]) if (o) o.userData.rest = o.position.clone();
   vmRl.rk = -1;
-  flashMesh.position.set(dual, my * fk + fy, mz * fk - .015); flashLight.position.copy(flashMesh.position); body.add(flashMesh, flashLight); gunG.updateMatrix(); // the flash sits just past the muzzle, or the gun hides it
+  flashMesh.position.set(dual, my * fk + fy, mz * fk - .015); body.add(flashMesh); gunG.updateMatrix(); // the flash sits just past the muzzle, or the gun hides it
   if (WEAPONS[cur].melee) return; // still marks the tip, where the Stun Wand's blast starts
   flashMesh.material = vmFlashMat(flashOf(WEAPONS[cur])); flashLight.color.setHex(FLASH_FX[WEAPONS[cur].id]?.light ?? 0xffcc66);
 }

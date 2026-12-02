@@ -415,7 +415,7 @@ function showRig() {
   MAP.root.traverse(m => { // what's drawn, but not the sky or far off (all round the camera, so slow to cast at) nor anything lower than that
     if (!m.isMesh || m.renderOrder < 0 || ![m.material].flat().some(t => t.visible && !t.transparent)) return;
     const g = m.geometry; if (!g.boundingBox) g.computeBoundingBox(); if (!g.boundingSphere) g.computeBoundingSphere();
-    if (!m.isInstancedMesh) { if (bb.copy(g.boundingBox).applyMatrix4(m.matrixWorld).max.y > low) drawn.push(m); return; }
+    if (!m.isInstancedMesh) { if (bb.copy(g.boundingBox).applyMatrix4(m.matrixWorld).max.y > low) { if ((g.index || g.attributes.position).count > 600) fastRay(m); drawn.push(m); } return; } // a baked piece is the whole map's, so its rays go by grid
     const one = { m, s: [], w: [] }; // each copy on its own, so a ray only looks closely at the ones it passes
     for (let i = 0; i < m.count; i++) { const w = new THREE.Matrix4(); m.getMatrixAt(i, w); w.premultiply(m.matrixWorld); if (bb.copy(g.boundingBox).applyMatrix4(w).max.y > low) { one.w.push(w); one.s.push(sp.copy(g.boundingSphere).applyMatrix4(w).clone()); } }
     if (one.w.length) many.push(one);

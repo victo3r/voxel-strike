@@ -580,8 +580,10 @@ function addOutline(z) {
 }
 // no glow on dead enemies or hooded ones out of range; returns how many glow on screen
 const _glFr = new THREE.Frustum(), _glFm = new THREE.Matrix4(), _glFs = new THREE.Sphere(), occOn = o => o.layers.enable(OCC_LAYER);
+const _glB = [0, 0, 0, 0], _glV = new THREE.Vector3(); // the part of the screen they're on
 function outlineTick(cam) {
-  let n = 0; outlineTracked = 0; const now = performance.now();
+  let n = 0; outlineTracked = 0; const now = performance.now(), py = cam.projectionMatrix.elements[5], px = cam.projectionMatrix.elements[0];
+  _glB[0] = _glB[1] = 1; _glB[2] = _glB[3] = -1;
   _glFr.setFromProjectionMatrix(_glFm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
   for (const z of zombies) {
     if (!z.glowMs) continue;
@@ -591,10 +593,17 @@ function outlineTick(cam) {
     const tr = !z.dead && z.trackAt > now; if (tr) on = false; // tracked: yellow and through walls, stealth or not
     if (on !== z.glowOn) { z.glowOn = on; for (const m of z.glowMs) on ? m.layers.enable(GLOW_LAYER) : m.layers.disable(GLOW_LAYER); }
     if (tr !== !!z.trackOn) { z.trackOn = tr; for (const m of z.glowMs) tr ? m.layers.enable(TRACK_LAYER) : m.layers.disable(TRACK_LAYER); }
-    if ((on || tr) && z.g.visible) { _glFs.center.copy(z.g.position); _glFs.radius = 2.2 * z.g.scale.y; _glFs.center.y += _glFs.radius / 2; if (_glFr.intersectsSphere(_glFs)) { n++; if (tr) outlineTracked++; } }
+    if ((on || tr) && z.g.visible) { _glFs.center.copy(z.g.position); _glFs.radius = 2.2 * z.g.scale.y; _glFs.center.y += _glFs.radius / 2; if (_glFr.intersectsSphere(_glFs)) { n++; if (tr) outlineTracked++; glowBox(cam, px, py); } }
   }
   return n;
 }
+function glowBox(cam, px, py) { // this one's ball on the screen
+  _glV.copy(_glFs.center).applyMatrix4(cam.matrixWorldInverse); const r = _glFs.radius, dn = -_glV.z - r, df = -_glV.z + r;
+  if (dn < .3) { _glB[0] = _glB[1] = -1; _glB[2] = _glB[3] = 1; return; } // right on you: all of it
+  const lo = v => v < 0 ? v / dn : v / df, hi = v => v > 0 ? v / dn : v / df; // the box round it, each side at the depth that puts it furthest out
+  _glB[0] = Math.min(_glB[0], lo(_glV.x - r) * px); _glB[1] = Math.min(_glB[1], lo(_glV.y - r) * py); _glB[2] = Math.max(_glB[2], hi(_glV.x + r) * px); _glB[3] = Math.max(_glB[3], hi(_glV.y + r) * py);
+}
+const GLOW_PAD = 20; // twice the blur's reach and a little, in its own pixels
 const glowRT = [0, 1, 2].map(() => new THREE.WebGLRenderTarget(1, 1, { depthBuffer: true }));
 const maskBlack = new THREE.MeshBasicMaterial({ color: 0x000000, fog: false });
 const maskWhite = new THREE.MeshBasicMaterial({ color: 0xff0000, fog: false, depthFunc: THREE.LessEqualDepth }); // red: the glow, green: tracked
@@ -625,7 +634,7 @@ const glowMat = new THREE.ShaderMaterial({
 const glowQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), blurMat); glowQuad.frustumCulled = false;
 const glowScene = new THREE.Scene(); glowScene.add(glowQuad);
 const glowCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-const _gsz = new THREE.Vector2(), _gcc = new THREE.Color();
+const _gsz = new THREE.Vector2(), _gcc = new THREE.Color(), _gsc = new THREE.Vector4();
 function glowPass(src, dst, mat) { glowQuad.material = mat; renderer.setRenderTarget(dst); renderer.render(glowScene, glowCam); }
 // draw the glow, right after the scene
 function outlineRender(cam) {
@@ -633,7 +642,11 @@ function outlineRender(cam) {
   renderer.getDrawingBufferSize(_gsz);
   const k = gfx.q === 'low' ? .35 : .5, w = Math.max(1, Math.round(_gsz.x * k)), h = Math.max(1, Math.round(_gsz.y * k));
   if (glowRT[0].width !== w || glowRT[0].height !== h) glowRT.forEach(t => t.setSize(w, h));
-  const bg = scene.background, auto = renderer.autoClear, cl = renderer.getClearAlpha(), layers = cam.layers.mask;
+  const x0 = Math.max(0, Math.floor((_glB[0] + 1) / 2 * w) - GLOW_PAD), y0 = Math.max(0, Math.floor((_glB[1] + 1) / 2 * h) - GLOW_PAD), x1 = Math.min(w, Math.ceil((_glB[2] + 1) / 2 * w) + GLOW_PAD), y1 = Math.min(h, Math.ceil((_glB[3] + 1) / 2 * h) + GLOW_PAD);
+  if (x1 <= x0 || y1 <= y0) return;
+  for (const t of glowRT) { t.scissor.set(x0, y0, x1 - x0, y1 - y0); t.scissorTest = true; }
+  const bg = scene.background, auto = renderer.autoClear, cl = renderer.getClearAlpha(), layers = cam.layers.mask, mwa = scene.matrixWorldAutoUpdate;
+  scene.matrixWorldAutoUpdate = false; // the view just drawn placed everything
   renderer.getClearColor(_gcc);
   scene.background = null; renderer.setClearColor(0x000000, 1);
   // mask: what can hide an enemy in black (the map as a few chunks, trees, anyone not glowing, your gun), then visible enemies white
@@ -644,7 +657,7 @@ function outlineRender(cam) {
   renderer.autoClear = false; cam.layers.set(GLOW_LAYER);
   scene.overrideMaterial = maskWhite; renderer.render(scene, cam);
   if (outlineTracked) { cam.layers.set(TRACK_LAYER); scene.overrideMaterial = maskTrack; renderer.render(scene, cam); }
-  scene.overrideMaterial = null; cam.layers.mask = layers; scene.background = bg;
+  scene.overrideMaterial = null; cam.layers.mask = layers; scene.background = bg; scene.matrixWorldAutoUpdate = mwa;
   // blur it
   blurMat.uniforms.dir.value.set(1 / w, 0); blurMat.uniforms.tex.value = glowRT[0].texture; glowPass(0, glowRT[1], blurMat);
   blurMat.uniforms.dir.value.set(0, 1 / h); blurMat.uniforms.tex.value = glowRT[1].texture; glowPass(0, glowRT[2], blurMat);
@@ -653,6 +666,11 @@ function outlineRender(cam) {
   // draw it on screen
   glowMat.uniforms.blur.value = glowRT[2].texture; glowMat.uniforms.mask.value = glowRT[0].texture;
   glowMat.uniforms.a.value = GLOW_A * (.88 + .12 * Math.sin(performance.now() * .004));
+  const pr = renderer.getPixelRatio(), sx = _gsz.x / w / pr, sy = _gsz.y / h / pr, hp = GLOW_PAD / 2; // on the screen: half the pad in, where the blur is whole (but right up to an edge of the screen)
+  const a0 = x0 ? x0 + hp : 0, b0 = y0 ? y0 + hp : 0, a1 = x1 < w ? x1 - hp : w, b1 = y1 < h ? y1 - hp : h;
+  renderer.getScissor(_gsc); const st = renderer.getScissorTest();
+  renderer.setRenderTarget(null); renderer.setScissor(a0 * sx, b0 * sy, (a1 - a0) * sx, (b1 - b0) * sy); renderer.setScissorTest(true);
   glowPass(0, null, glowMat);
+  renderer.setScissor(_gsc); renderer.setScissorTest(st);
   renderer.autoClear = auto; renderer.setClearColor(_gcc, cl);
 }

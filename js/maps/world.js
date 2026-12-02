@@ -280,81 +280,95 @@ function surfaceAt(x, z, r, feet) {
   return MAP.surfAt ? MAP.surfAt(x, z, feet, base, s) : base;
 }
 
-// merge static meshes into chunks to cut draw calls
+// merge static meshes to cut draw calls: one piece for each material across the whole map
 function bakeMap(m) {
   m.root.updateMatrixWorld(true);
   m.root.traverse(o => { if (o.isMesh && o.userData.uvk) alignUV(o); });
-  const C = 20, groups = new Map(), sig = new Map(), bb = new THREE.Box3(), c = new THREE.Vector3();
-  const seen = o => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; };
+  const groups = new Map(), sig = new Map(), bb = new THREE.Box3(), c = new THREE.Vector3();
+  const det = new Set(detailObjs), inDet = o => { for (let p = o; p; p = p.parent) if (det.has(p)) return true; return false; };
+  const seen = o => { for (let p = o; p; p = p.parent) if (!p.visible && !det.has(p)) return false; return true; }; // what low graphics hides is baked too, as pieces of its own
   const live = o => { for (let p = o; p; p = p.parent) if (p.userData.live) return true; return false; };
-  // the black copy of the map for the enemy glow's mask: whatever can hide an enemy (not glass, water, wire fences or the sky), in 40 m chunks
+  // the black copy of the map for the enemy glow's mask: whatever can hide an enemy (not glass, water, wire fences or the sky), in 80 m chunks
   const solid = mt => !mt.transparent && !mt.alphaTest && mt.depthWrite && mt.visible, side = mt => mt.side === THREE.FrontSide ? 1 : 2;
-  const occ = new Map(), occAdd = (g, w, f) => { // f: 1 front faces, 2 both sides, or one of those per triangle
+  const occ = new Map(), occD = new Map(), occAdd = (g, w, f, d) => { // f: 1 front faces, 2 both sides, or one of those per triangle; d: decoration
     if (!g.boundingBox) g.computeBoundingBox();
-    bb.copy(g.boundingBox); if (w) bb.applyMatrix4(w); bb.getCenter(c);
-    const k = Math.floor(c.x / 40) + ':' + Math.floor(c.z / 40);
-    (occ.get(k) || occ.set(k, []).get(k)).push({ g, w, f });
+    bb.copy(g.boundingBox).applyMatrix4(w).getCenter(c);
+    const k = Math.floor(c.x / 80) + ':' + Math.floor(c.z / 80), to = d ? occD : occ;
+    (to.get(k) || to.set(k, []).get(k)).push({ g, w, f });
   };
+  const hookId = new Map(), hook = f => hookId.get(f) ?? hookId.set(f, hookId.size).get(f);
   const look = mt => { // identical materials can share a mesh
-    const k = [mt.type, mt.color?.getHex(), mt.emissive?.getHex(), mt.emissiveIntensity, mt.map?.uuid, mt.side, mt.alphaTest, mt.fog].join();
+    const k = [mt.type, mt.color?.getHex(), mt.emissive?.getHex(), mt.emissiveIntensity, mt.map?.uuid, mt.emissiveMap?.uuid, mt.side, mt.alphaTest, mt.fog, mt.vertexColors, mt.flatShading, mt.depthTest, mt.depthWrite, mt.polygonOffset && mt.polygonOffsetFactor + '/' + mt.polygonOffsetUnits,
+      Object.hasOwn(mt, 'onBeforeCompile') && hook(mt.onBeforeCompile), Object.hasOwn(mt, 'customProgramCacheKey') && mt.customProgramCacheKey()].join();
     return sig.get(k) || sig.set(k, mt).get(k);
+  };
+  const fits = (o, mt, g) => !mt.transparent && mt.blending === THREE.NormalBlending && g.attributes.normal && !g.morphAttributes.position && o.frustumCulled && !Object.hasOwn(o, 'onBeforeRender') && (!mt.vertexColors || !g.attributes.color || g.attributes.color.itemSize === 3);
+  const put = (o, mt, d, start, count, part) => { // these triangles of it, to be baked with the rest in its material
+    const lm = look(mt), key = [lm.uuid, d, o.renderOrder, o.layers.mask].join();
+    (groups.get(key) || groups.set(key, { mt: lm, det: d, ro: o.renderOrder, mask: o.layers.mask, list: [] }).get(key)).list.push({ o, start, count, part });
   };
   m.root.traverse(o => {
     if (o.isLight) o.layers.enableAll();
+    if (o.isPointLight) { (m.lamps ||= []).push(o); o.userData.c0 = o.color.clone(); o.userData.at = live(o) ? null : o.getWorldPosition(new THREE.Vector3()); }
     if (!o.isMesh || !seen(o)) return;
-    const mt = o.material, g = o.geometry, mts = Array.isArray(mt) ? mt : [mt];
-    if (o.isInstancedMesh) { if (!live(o) && mts.every(solid) && !detailObjs.includes(o)) o.layers.enable(OCC_LAYER); return; } // trees still hide enemies
+    const mt = o.material, g = o.geometry, mts = Array.isArray(mt) ? mt : [mt], d = inDet(o), all = (g.index || g.attributes.position).count;
+    if (o.isInstancedMesh) { if (!live(o) && mts.every(solid) && !det.has(o)) o.layers.enable(OCC_LAYER); return; } // trees still hide enemies
     if (live(o)) { if (o.userData.far || o.userData.snow) return; if (!g.boundingSphere) g.computeBoundingSphere(); if (mts.every(solid) && (g.boundingSphere.radius > .4 || o.userData.occ)) o.layers.enable(OCC_LAYER); return; } // moving parts bigger than a chicken, or small bits of something big (occ)
     if (Array.isArray(mt)) { // cliffs and islands: each material's triangles
-      const n = (g.index ? g.index.count : g.attributes.position.count) / 3 | 0, f = new Uint8Array(n);
+      const n = all / 3 | 0, f = new Uint8Array(n);
       for (const gr of g.groups) { const x = mt[gr.materialIndex]; if (x && solid(x)) f.fill(side(x), gr.start / 3, Math.min(n, (gr.start + gr.count) / 3)); }
-      if (f.some(Boolean)) occAdd(g, o.matrixWorld, f);
+      if (f.some(Boolean)) occAdd(g, o.matrixWorld, f, d);
+      if (g.groups.length && g.groups.every(gr => mt[gr.materialIndex] && fits(o, mt[gr.materialIndex], g) && gr.start % 3 === 0)) for (const gr of g.groups) { const n = Math.min(gr.count, all - gr.start); if (n >= 3) put(o, mt[gr.materialIndex], d, gr.start, n - n % 3, true); }
       return;
     }
-    if (mt.transparent || mt.vertexColors || mt.blending !== THREE.NormalBlending || !g.attributes.normal || g.morphAttributes.position) { if (solid(mt)) occAdd(g, o.matrixWorld, side(mt)); return; }
-    if (!g.boundingBox) g.computeBoundingBox();
-    bb.copy(g.boundingBox).applyMatrix4(o.matrixWorld).getCenter(c);
-    const lm = look(mt), key = lm.uuid + ':' + Math.floor(c.x / C) + ':' + Math.floor(c.z / C);
-    if (!groups.has(key)) groups.set(key, { mt: lm, list: [] });
-    groups.get(key).list.push(o);
+    if (!fits(o, mt, g)) { if (solid(mt)) occAdd(g, o.matrixWorld, side(mt), d); return; }
+    put(o, mt, d, 0, all, false);
   });
-  const p = new THREE.Vector3(), nm = new THREE.Matrix3(), baked = new THREE.Group();
-  for (const { mt, list } of groups.values()) {
-    if (list.length < 2) { if (solid(mt)) occAdd(list[0].geometry, list[0].matrixWorld, side(mt)); continue; }
+  const p = new THREE.Vector3(), nm = new THREE.Matrix3(), baked = new THREE.Group(), gone = new Set();
+  for (const { mt, list, det: d, ro, mask } of groups.values()) {
+    if (solid(mt)) for (const { o, part } of list) if (!part) occAdd(o.geometry, o.matrixWorld, side(mt), d);
+    if (list.length < 2 && !list[0].part) continue; // the only one of its kind stays as it is
     let nv = 0, ni = 0;
-    for (const o of list) { const g = o.geometry; nv += g.attributes.position.count; ni += g.index ? g.index.count : g.attributes.position.count; }
-    const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), idx = new Uint32Array(ni);
+    for (const { o, count } of list) { nv += Math.min(o.geometry.attributes.position.count, count); ni += count; }
+    const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), col = mt.vertexColors ? new Float32Array(nv * 3).fill(1) : null, idx = new Uint32Array(ni);
     let v = 0, i = 0;
-    for (const o of list) {
-      const g = o.geometry, P = g.attributes.position, Nr = g.attributes.normal, U = g.attributes.uv, n = P.count, w = o.matrixWorld;
+    for (const { o, start, count } of list) {
+      const g = o.geometry, P = g.attributes.position, Nr = g.attributes.normal, U = g.attributes.uv, Cl = col && g.attributes.color, w = o.matrixWorld, src = g.index?.array, at = new Int32Array(P.count).fill(-1);
       const flip = w.determinant() < 0; // mirrored mesh, flip its triangles
       nm.getNormalMatrix(w);
-      for (let k = 0; k < n; k++) {
-        p.fromBufferAttribute(P, k).applyMatrix4(w); pos[(v + k) * 3] = p.x; pos[(v + k) * 3 + 1] = p.y; pos[(v + k) * 3 + 2] = p.z;
-        p.fromBufferAttribute(Nr, k).applyMatrix3(nm).normalize(); nor[(v + k) * 3] = p.x; nor[(v + k) * 3 + 1] = p.y; nor[(v + k) * 3 + 2] = p.z;
-        if (U) { uv[(v + k) * 2] = U.getX(k); uv[(v + k) * 2 + 1] = U.getY(k); }
+      const vert = q => { // each corner once
+        if (at[q] >= 0) return at[q];
+        p.fromBufferAttribute(P, q).applyMatrix4(w); pos[v * 3] = p.x; pos[v * 3 + 1] = p.y; pos[v * 3 + 2] = p.z;
+        p.fromBufferAttribute(Nr, q).applyMatrix3(nm).normalize(); nor[v * 3] = p.x; nor[v * 3 + 1] = p.y; nor[v * 3 + 2] = p.z;
+        if (U) { uv[v * 2] = U.getX(q); uv[v * 2 + 1] = U.getY(q); }
+        if (Cl) { col[v * 3] = Cl.getX(q); col[v * 3 + 1] = Cl.getY(q); col[v * 3 + 2] = Cl.getZ(q); }
+        return at[q] = v++;
+      };
+      for (let k = start; k < start + count; k += 3) {
+        const a = vert(src ? src[k] : k), b = vert(src ? src[k + 1] : k + 1), e = vert(src ? src[k + 2] : k + 2);
+        idx[i++] = a; idx[i++] = flip ? e : b; idx[i++] = flip ? b : e;
       }
-      const src = g.index?.array, cnt = src ? src.length : n;
-      for (let k = 0; k < cnt; k += 3) {
-        const a = src ? src[k] : k, b = src ? src[k + 1] : k + 1, d = src ? src[k + 2] : k + 2;
-        idx[i++] = v + a; idx[i++] = v + (flip ? d : b); idx[i++] = v + (flip ? b : d);
-      }
-      v += n;
-      o.removeFromParent();
+      gone.add(o);
     }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    const geo = new THREE.BufferGeometry(), cut = (a, n) => new THREE.BufferAttribute(v < nv ? a.slice(0, v * n) : a, n);
+    geo.setAttribute('position', cut(pos, 3)); geo.setAttribute('normal', cut(nor, 3)); geo.setAttribute('uv', cut(uv, 2)); if (col) geo.setAttribute('color', cut(col, 3));
     geo.setIndex(new THREE.BufferAttribute(idx, 1)); geo.computeBoundingSphere(); geo.computeBoundingBox();
-    const merged = new THREE.Mesh(geo, mt); merged.matrixAutoUpdate = false; baked.add(merged);
-    if (solid(mt)) occAdd(geo, null, side(mt));
+    const merged = new THREE.Mesh(geo, mt); merged.matrixAutoUpdate = false; merged.renderOrder = ro; merged.layers.mask = mask; baked.add(merged);
+    if (d) detail(merged);
   }
+  for (const o of gone) { // a baked piece goes, and anything hung on it stays where it was
+    let kept = false; o.traverse(q => { if (q !== o && !gone.has(q) && (q.isMesh || q.isLight || q.isSprite || q.isPoints || q.isLine)) kept = true; });
+    if (kept && o.parent) { const h = new THREE.Group(); h.position.copy(o.position); h.quaternion.copy(o.quaternion); h.scale.copy(o.scale); o.parent.add(h); for (const q of [...o.children]) h.add(q); }
+    o.removeFromParent();
+  }
+  for (let i = detailObjs.length - 1; i >= 0; i--) if (gone.has(detailObjs[i])) detailObjs.splice(i, 1);
   m.root.add(baked);
   const occG = new THREE.Group();
-  for (const list of occ.values()) {
+  for (const [to, d] of [[occ, false], [occD, true]]) for (const list of to.values()) {
     const pos = [], idx = [];
     for (const { g, w, f } of list) {
-      const P = g.attributes.position, I = g.index, n = (I ? I.count : P.count) / 3 | 0, v = pos.length / 3, flip = w && w.determinant() < 0;
-      for (let k = 0; k < P.count; k++) { p.fromBufferAttribute(P, k); if (w) p.applyMatrix4(w); pos.push(p.x, p.y, p.z); }
+      const P = g.attributes.position, I = g.index, n = (I ? I.count : P.count) / 3 | 0, v = pos.length / 3, flip = w.determinant() < 0;
+      for (let k = 0; k < P.count; k++) { p.fromBufferAttribute(P, k).applyMatrix4(w); pos.push(p.x, p.y, p.z); }
       for (let t = 0; t < n; t++) {
         const s = typeof f === 'number' ? f : f[t]; if (!s) continue;
         const a = v + (I ? I.getX(t * 3) : t * 3), b = v + (I ? I.getX(t * 3 + 1) : t * 3 + 1), d = v + (I ? I.getX(t * 3 + 2) : t * 3 + 2);
@@ -365,6 +379,7 @@ function bakeMap(m) {
     if (!idx.length) continue;
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeBoundingSphere();
     const o = new THREE.Mesh(geo, maskBlack); o.matrixAutoUpdate = false; o.layers.set(OCC_LAYER); occG.add(o);
+    if (d) detail(o);
   }
   m.root.add(occG);
   m.baked = true;
@@ -550,8 +565,20 @@ function fitShadow(m) { // the box: the map's ground and whatever stands on it, 
   }
   Object.assign(c, { left: l, right: r, bottom: bo, top: t, near: n - 20, far: f + 5 }); c.updateProjectionMatrix();
 }
+// lower graphics light only a map's nearest lamps, each dimmed out before it's dropped (always as many lit, or every shader is rebuilt)
+const LAMP_FADE = 4, _lmV = new THREE.Vector3();
+function lampTick(cam) {
+  const L = MAP?.lamps, n = gfxQ().lamps; if (!L) return;
+  if (L.length <= n) { if (MAP.lampCut) { MAP.lampCut = false; for (const l of L) { l.visible = true; l.color.copy(l.userData.c0); } } return; }
+  MAP.lampCut = true;
+  for (const l of L) l.userData.d = (l.userData.at || _lmV.setFromMatrixPosition(l.matrixWorld)).distanceTo(cam.position);
+  L.sort((a, b) => a.userData.d - b.userData.d);
+  const cut = L[n].userData.d;
+  L.forEach((l, i) => { l.visible = i < n; if (i < n) l.color.copy(l.userData.c0).multiplyScalar(Math.min(1, (cut - l.userData.d) / LAMP_FADE)); });
+}
 let shadowT = 0;
-function shadowTick(dt, cam) { // before a view of the map: fighters near enough to see cast, new gear too, then the shadows are drawn
+function shadowTick(dt, cam) { // before a view of the map: its lamps, your shot's light, then fighters near enough to see cast, new gear too, and the shadows are drawn
+  lampTick(cam); if (flashLight.intensity > 0) flashMesh.getWorldPosition(flashLight.position);
   if (!renderer.shadowMap.enabled) return;
   if ((shadowT -= dt) < 0) { shadowT = .3; for (const z of zombies) shadowFlags(z.g, z.g.position.distanceToSquared(cam.position) < 1600); }
   renderer.shadowMap.needsUpdate = true;
@@ -559,7 +586,7 @@ function shadowTick(dt, cam) { // before a view of the map: fighters near enough
 // apply graphics settings
 function applyGfx() {
   const sh = !!gfxQ().shadow; if (sun.castShadow !== sh) sun.castShadow = lKey.castShadow = renderer.shadowMap.enabled = sh; // every lit material changes with it
-  renderer.setPixelRatio(pixelRatio()); renderer.setSize(scr.w, scr.h, false);
+  renderer.setPixelRatio(pixelRatio()); renderer.setSize(scr.w, scr.h, false); flashLight.visible = gfxQ().flash;
   const an = Math.min(gfxQ().aniso, renderer.capabilities.getMaxAnisotropy());
   for (const t of allTex) if (t.anisotropy !== an) { t.anisotropy = an; t.needsUpdate = true; }
   for (const o of detailObjs) o.visible = gfxQ().detail;

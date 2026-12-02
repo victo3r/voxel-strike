@@ -2,9 +2,9 @@ const $ = id => document.getElementById(id);
 
 // graphics settings, saved per device (Chromebooks start on medium)
 const GFX_Q = {
-  high:   { aa: true,  maxRatio: 2, aniso: 16, detail: true,  view: 1, shadow: true },
-  medium: { aa: false, maxRatio: 1, aniso: 4,  detail: true,  view: 1 },
-  low:    { aa: false, maxRatio: 1, aniso: 1,  detail: false, view: .7 },
+  high:   { aa: true,  maxRatio: 2, aniso: 16, detail: true,  view: 1, lamps: 99, flash: true, shadow: true },
+  medium: { aa: false, maxRatio: 1, aniso: 4,  detail: true,  view: 1, lamps: 4,  flash: true },
+  low:    { aa: false, maxRatio: 1, aniso: 1,  detail: false, view: .7, lamps: 2, flash: false },
 };
 // phones and tablets: touch controls, and the mouse lock is pretend
 const TOUCH = document.body.classList.contains('touchOnly');
