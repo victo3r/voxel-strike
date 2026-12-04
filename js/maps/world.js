@@ -281,6 +281,7 @@ function surfaceAt(x, z, r, feet) {
 }
 
 // merge static meshes to cut draw calls: one piece for each material across the whole map
+function ownMat(mt) { const t = mt.clone(); for (const k of Object.keys(mt)) if (!Object.hasOwn(t, k) || typeof mt[k] === 'function') t[k] = mt[k]; t.userData = mt.userData; return t; } // a copy with its hooks
 function bakeMap(m) {
   m.root.updateMatrixWorld(true);
   m.root.traverse(o => { if (o.isMesh && o.userData.uvk) alignUV(o); });
@@ -312,7 +313,7 @@ function bakeMap(m) {
     if (o.isPointLight) { (m.lamps ||= []).push(o); o.userData.c0 = o.color.clone(); o.userData.at = live(o) ? null : o.getWorldPosition(new THREE.Vector3()); }
     if (!o.isMesh || !seen(o)) return;
     const mt = o.material, g = o.geometry, mts = Array.isArray(mt) ? mt : [mt], d = inDet(o), all = (g.index || g.attributes.position).count;
-    if (o.isInstancedMesh) { if (!live(o) && mts.every(solid) && !det.has(o)) o.layers.enable(OCC_LAYER); return; } // trees still hide enemies
+    if (o.isInstancedMesh) { if (!live(o) && mts.every(solid) && !det.has(o)) { o.layers.enable(OCCI_LAYER); m.occI = true; } return; } // trees still hide enemies
     if (live(o)) { if (o.userData.far || o.userData.snow) return; if (!g.boundingSphere) g.computeBoundingSphere(); if (mts.every(solid) && (g.boundingSphere.radius > .4 || o.userData.occ)) o.layers.enable(OCC_LAYER); return; } // moving parts bigger than a chicken, or small bits of something big (occ)
     if (Array.isArray(mt)) { // cliffs and islands: each material's triangles
       const n = all / 3 | 0, f = new Uint8Array(n);
@@ -382,6 +383,9 @@ function bakeMap(m) {
     if (d) detail(o);
   }
   m.root.add(occG);
+  const plain = new Set(), own = new Map();
+  m.root.traverse(o => { if (o.isMesh && !o.isInstancedMesh) for (const x of [].concat(o.material)) plain.add(x); });
+  m.root.traverse(o => { if (o.isInstancedMesh && plain.has(o.material)) o.material = own.get(o.material) || own.set(o.material, ownMat(o.material)).get(o.material); }); // shared with a plain piece, its shader is looked up again at every change between them
   m.baked = true;
 }
 

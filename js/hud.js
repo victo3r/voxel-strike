@@ -134,7 +134,7 @@ function crossOnEnemy(w) {
 const CROSS_BACK = 26; // settle speed in pixels per second
 function crossKick(px, max = 6) { if (crossK < max) crossK = Math.min(max, crossK + px); }
 function kickFor(w) { return w.melee ? 2 : w.rocket || w.flare || w.grenade || w.scope || w.pellets > 1 ? 4 : 2.5; }
-function tickCross(dt, w) { if (crossK > 0) crossK = Math.max(0, crossK - dt * CROSS_BACK); crossRed = crossOnEnemy(w); drawCross(w); }
+function tickCross(dt, w) { if (crossK > 0) crossK = Math.max(0, crossK - dt * CROSS_BACK); if (!subStep) crossRed = crossOnEnemy(w); drawCross(w); }
 function drawCross(w) {
   const off = Math.round(crossK);
   if (w.id === crossId && off === crossOff && crossRed === crossRedWas) return;

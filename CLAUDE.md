@@ -18,6 +18,8 @@ builds from `main` too and shows the move popup (`js/moved.js`); it stays up whi
   duel map without a rival.
 - `?season=xmas26` (or `none`) on 127.0.0.1/localhost picks the season whatever the date, and `?day=6` the day of it for its presents;
   every test's URL carries `season=none` unless the season is what it tests.
+- `?perf=1` (any address) keeps a line a second of where a match's frames went (fps, script, updates, draw, glow, a fixed sum that shows the
+  processor slowing); COPY PERF LOG at the end of the pause menu copies it, for a player to send from a slow computer.
 - `?dev=1` (or a localhost page) points online play at `ws://127.0.0.1:8787`; `?srv=http://host:port` points saves, friends and
   play at another server (the tests use `?srv=http://127.0.0.1:9` to force offline).
 - All tests live in `../voxel-strike-server/test/` and drive this game through headless Playwright (`playwright-core`, Chromium

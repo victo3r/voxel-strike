@@ -807,6 +807,7 @@ function botLance(b, W) {
   if (W.charge) auroraBeam(from, L, k, 1, b.flashM, held, scene, altBy(b, b.gun)); else showLance(from, L, shotCol(b.gun, skinBy(b, b.gun), W.lance), 1, scene, b.flashM, held);
 }
 
+const keepWay = (b, w) => w ? (b.wayV ??= new THREE.Vector3()).set(w.x, w.y || 0, w.z) : null;
 function updateBot(b, dt) {
   if (b.slowT > 0) b.slowT -= dt;
   const stunned = stunTick(b, dt, !b.vy);
@@ -826,7 +827,7 @@ function updateBot(b, dt) {
       if (t) { const q = tPos(t); b.lpx = b.lk.x = q.x; b.lpz = b.lk.z = q.z; b.lk.y = q.y; b.idle = 0; }
     }
   }
-  const t = b.tgt, tp = t ? tPos(t) : null, sees = !!t && canSee(t);
+  const t = b.tgt, tp = t ? tPos(t) : null, sees = !!t && (subStep && b.seesOf === t ? b.seesK : (b.seesOf = t, b.seesK = canSee(t))); // looked for once a frame
   if (sees) { b.lk.x = tp.x; b.lk.y = tp.y; b.lk.z = tp.z; b.engaged = true; b.noSeeT = 0; } else b.noSeeT += dt;
   b.seeT = sees ? b.seeT + dt : 0;
   b.lostT = sees || !t ? 0 : b.lostT + dt;
@@ -924,7 +925,7 @@ function updateBot(b, dt) {
   const pad = !sees && b.hp < b.maxHp ? nearPad(pos, b.hp <= PAD_LOW ? PAD_FAR : PAD_NEAR) : null;
   let gx = dx, gz = dz, gd = dist;
   // take the stairs or go round the pool
-  const way = pad ? MAP.nav?.(pos, { x: pad.x, y: pad.y, z: pad.z }) : !sees || MAP.trapped?.(pos) ? MAP.nav?.(pos, go) : radial > 0 ? MAP.around?.(pos, tp) : null;
+  const way = subStep && b.wayK !== undefined ? b.wayK : b.wayK = keepWay(b, pad ? MAP.nav?.(pos, { x: pad.x, y: pad.y, z: pad.z }) : !sees || MAP.trapped?.(pos) ? MAP.nav?.(pos, go) : radial > 0 ? MAP.around?.(pos, tp) : null); // and its way worked out once
   const into = !pad && !!t && !!MAP.trapped?.(go); // only goes in the pool after a target
   if (way) { gx = way.x - pos.x; gz = way.z - pos.z; gd = Math.hypot(gx, gz) || .001; radial = 1; side = 0; }
   else if (pad) { gx = pad.x - pos.x; gz = pad.z - pos.z; gd = Math.hypot(gx, gz) || .001; radial = 1; }

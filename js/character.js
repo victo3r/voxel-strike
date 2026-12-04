@@ -570,7 +570,7 @@ function randomLook(seedStr, topC) {
 }
 
 // ---- red glow around enemies
-const GLOW_LAYER = 2, OCC_LAYER = 3, TRACK_LAYER = 4; // OCC: what can hide an enemy's glow, TRACK: enemies your Tracker hit (seen through walls)
+const GLOW_LAYER = 2, OCC_LAYER = 3, TRACK_LAYER = 4, OCCI_LAYER = 5; // OCC: what can hide an enemy's glow (OCCI: the instanced ones, drawn with a material of their own), TRACK: enemies your Tracker hit (seen through walls)
 const GLOW_C = new THREE.Vector3(1, .16, .12), TRACK_C = new THREE.Vector3(1, .82, .2), GLOW_A = .65;
 let outlineTracked = 0;
 // call before adding the gun, so the gun doesn't glow
@@ -605,7 +605,7 @@ function glowBox(cam, px, py) { // this one's ball on the screen
 }
 const GLOW_PAD = 20; // twice the blur's reach and a little, in its own pixels
 const glowRT = [0, 1, 2].map(() => new THREE.WebGLRenderTarget(1, 1, { depthBuffer: true }));
-const maskBlack = new THREE.MeshBasicMaterial({ color: 0x000000, fog: false });
+const maskBlack = new THREE.MeshBasicMaterial({ color: 0x000000, fog: false }), maskBlackI = maskBlack.clone();
 const maskWhite = new THREE.MeshBasicMaterial({ color: 0xff0000, fog: false, depthFunc: THREE.LessEqualDepth }); // red: the glow, green: tracked
 const maskTrack = new THREE.MeshBasicMaterial({ color: 0x00ff00, fog: false, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending });
 const glowQuadVS = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }';
@@ -654,7 +654,9 @@ function outlineRender(cam) {
   for (const z of zombies) if (z.g.visible && !(z.glowOn && !z.dead)) z.g.traverse(occOn);
   vm.traverse(occOn); cam.layers.set(OCC_LAYER);
   scene.overrideMaterial = maskBlack; renderer.render(scene, cam);
-  renderer.autoClear = false; cam.layers.set(GLOW_LAYER);
+  renderer.autoClear = false;
+  if (MAP?.occI) { cam.layers.set(OCCI_LAYER); scene.overrideMaterial = maskBlackI; renderer.render(scene, cam); }
+  cam.layers.set(GLOW_LAYER);
   scene.overrideMaterial = maskWhite; renderer.render(scene, cam);
   if (outlineTracked) { cam.layers.set(TRACK_LAYER); scene.overrideMaterial = maskTrack; renderer.render(scene, cam); }
   scene.overrideMaterial = null; cam.layers.mask = layers; scene.background = bg; scene.matrixWorldAutoUpdate = mwa;

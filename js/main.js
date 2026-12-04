@@ -510,8 +510,35 @@ function autoGfx(raw, playing) {
   saveGfx(); applyGfx(); renderGfx();
   netToast(gfx.q !== was.q ? `Graphics turned down to ${gfx.q.toUpperCase()} to keep things smooth` : 'Resolution turned down to keep things smooth');
 }
+// ?perf=1 keeps a line a second of where the frames went, to copy out of the pause menu
+const perfLog = /[?&]perf=1\b/.test(location.search) ? { rows: [], key: '', at: performance.now(), n: 0, t: 0, worst: 0, js: 0, up: 0, steps: 0, draw: 0, glow: 0, x: 0 } : null;
+function perfSpin() { let x = 0; const a = performance.now(); for (let i = 0; i < 3e5; i++) x += Math.sqrt(i); perfLog.x = x; return performance.now() - a; } // the same sum each time: how fast the processor is going
+function perfTick(raw, steps, t0, tU, tR, calls) {
+  const L = perfLog, now = performance.now(), key = `${mode} ${mapId} ${gfx.q} ${gfx.res} ${net.on ? net.host ? 'host' : 'online' : 'offline'}`;
+  if (key !== L.key) L.rows.push('# ' + (L.key = key));
+  L.n++; L.t += raw; L.worst = Math.max(L.worst, raw); L.js += now - t0; L.up += tU - t0; L.steps += steps; L.draw += tR - tU; L.glow += now - tR;
+  if (L.t < 1) return;
+  const f = v => (v / L.n).toFixed(1), up = zombies.filter(z => !z.dead);
+  L.rows.push([Math.round((now - L.at) / 1000), Math.round(L.n / L.t), Math.round(L.worst * 1000), f(L.js), f(L.up), (L.steps / L.n).toFixed(2), f(L.draw), f(L.glow), perfSpin().toFixed(1), calls, up.length, up.filter(z => z.g.position.distanceTo(P.pos) < 15).length, renderer.info.programs.length, Math.round((performance.memory?.usedJSHeapSize || 0) / 1048576)].join(' '));
+  if (L.rows.length > 1500) L.rows.splice(0, 300);
+  L.n = L.t = L.worst = L.js = L.up = L.steps = L.draw = L.glow = 0;
+}
+function perfText() {
+  const gl = renderer.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info'), sz = renderer.getDrawingBufferSize(new THREE.Vector2());
+  return [`Blockslingers ${GAME_V} | ${navigator.userAgent}`, `${navigator.hardwareConcurrency} cores | ${navigator.deviceMemory || '?'} GB | ${gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER)} | drawn ${sz.x}x${sz.y} on a ${screen.width}x${screen.height} screen at ${devicePixelRatio}`,
+    'second fps worst-frame-ms | ms a frame: all-js update steps draw glow | cpu-test-ms draw-calls fighters near shaders heap-MB', ...perfLog.rows].join('\n');
+}
+if (perfLog) {
+  const b = document.createElement('button'); b.textContent = 'COPY PERF LOG'; $('menuBtns').appendChild(b);
+  b.addEventListener('click', e => {
+    e.stopPropagation(); const text = perfText();
+    (navigator.clipboard?.writeText(text) ?? Promise.reject()).catch(() => { const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); }).then(() => netToast('Perf log copied'));
+  });
+}
+let subStep = 0; // which step of a slow frame this is: what's worked out once a frame is kept for the rest
 (function loop() {
   requestAnimationFrame(loop);
+  const pT = perfLog && performance.now();
   // split slow frames into steps
   const raw = clock.getDelta(), dt = Math.min(raw, .05), steps = Math.min(3, Math.ceil(Math.min(raw, .15) / .05 - .001)) || 1;
   const sdt = Math.min(raw, .15) / steps;
@@ -527,7 +554,9 @@ function autoGfx(raw, playing) {
   cgPlay(live && locked && !inLobby); // tell CrazyGames you're playing
   if (live && locked && !inLobby) funnelPlay(raw);
   autoGfx(raw, live && locked);
-  if (live) for (let k = 0; k < steps && (k === 0 || isLive()); k++) update(sdt);
+  if (live) for (let k = 0; k < steps && (k === 0 || isLive()); k++) { subStep = k; update(sdt); }
+  subStep = 0;
+  const pU = perfLog && performance.now();
   const sitOut = net.coop && (!net.alive || P.downed || P.waiting); // co-op: joining, down or waiting, so the gun isn't updating
   if ((dead || respawnT > 0 || matchOver || inLobby || sitOut) && $('rl').style.display !== 'none') $('rl').style.display = 'none'; // reload ring only while playing
   else if (mode === 'zombies' && dead && !matchOver && (deadT += dt) >= DEAD_T) zombiesOver(); // zombie waves game over
@@ -537,6 +566,8 @@ function autoGfx(raw, playing) {
   for (const z of lagged) z.g.position.y -= z.g.position.lag;
   trailTick(dt); // where the blades are drawn
   shadowTick(dt, camera); renderer.render(scene, camera);
+  const pR = perfLog && performance.now(), pC = perfLog && renderer.info.render.calls;
   outlineRender(camera); // red enemy outline
   lagged.forEach((z, k) => z.g.position.y = realY[k]);
+  if (perfLog && live) perfTick(raw, steps, pT, pU, pR, pC);
 })();
